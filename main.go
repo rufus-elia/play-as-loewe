@@ -1,0 +1,531 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+//go:embed ui
+var uiFiles embed.FS
+
+// version is set when a release is built. See .github/workflows/build.yml.
+var version = "development build"
+
+const (
+	appName    = "Play as Loewe and Richard"
+	firstName  = "Play as Loewe" // what it was called before Richard
+	gameFolder = "Trails in the Sky 1st Chapter"
+)
+
+type config struct {
+	GamePath  string   `json:"gamePath,omitempty"`
+	SavesPath string   `json:"savesPath,omitempty"`
+	Away      []string `json:"away,omitempty"` // who should not join
+	Crafts    edits    `json:"crafts,omitempty"`
+}
+
+type app struct {
+	mu      sync.Mutex
+	dir     string
+	cfg     config
+	token   string
+	host    string
+	windows atomic.Int32
+	seen    atomic.Bool
+
+	built map[string]build // what the archive should hold, by who joins
+	saves map[string]found // by file
+}
+
+// build is an archive made from one state of the game's files.
+type build struct {
+	stamp string
+	b     []byte
+	err   error
+}
+
+func (a *app) saveSettings() error {
+	b, err := json.MarshalIndent(a.cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeFile(filepath.Join(a.dir, "settings.json"), b)
+}
+
+func clean(p string) string { return strings.Trim(strings.TrimSpace(p), `"`) }
+
+// pacDirOf returns the folder with the game's archives, given the game folder or one inside it.
+func pacDirOf(p string) string {
+	if p = clean(p); p == "" {
+		return ""
+	}
+	for _, d := range []string{filepath.Join(p, "pac", "steam"), filepath.Join(p, "steam"), p} {
+		if _, err := os.Stat(filepath.Join(d, "table_en.pac")); err == nil {
+			return d
+		}
+	}
+	return ""
+}
+
+var libPath = regexp.MustCompile(`"path"\s+"([^"]+)"`)
+
+func (a *app) findGame() string {
+	for _, p := range []string{os.Getenv("PLAYASLOEWE_GAME"), a.cfg.GamePath} {
+		if d := pacDirOf(p); d != "" {
+			return d
+		}
+	}
+	roots := steamRoots()
+	for _, r := range append([]string(nil), roots...) {
+		b, err := os.ReadFile(filepath.Join(r, "steamapps", "libraryfolders.vdf"))
+		if err != nil {
+			continue
+		}
+		for _, m := range libPath.FindAllStringSubmatch(string(b), -1) {
+			roots = append(roots, strings.ReplaceAll(m[1], `\\`, `\`))
+		}
+	}
+	for _, r := range roots {
+		if d := pacDirOf(filepath.Join(r, "steamapps", "common", gameFolder)); d != "" {
+			return d
+		}
+	}
+	return ""
+}
+
+// savesDirOf returns the savedata folder, given it or a folder above it.
+func savesDirOf(p string) string {
+	if p = clean(p); p == "" {
+		return ""
+	}
+	for _, d := range []string{p, filepath.Join(p, "savedata"), filepath.Join(p, gameFolder, "savedata"), filepath.Join(p, "Falcom", gameFolder, "savedata")} {
+		es, err := os.ReadDir(d)
+		if err != nil {
+			continue
+		}
+		if strings.EqualFold(filepath.Base(d), "savedata") {
+			return d
+		}
+		for _, e := range es {
+			if e.IsDir() && slotName.MatchString(e.Name()) {
+				return d
+			}
+		}
+	}
+	return ""
+}
+
+func (a *app) findSaves() string {
+	home, _ := os.UserHomeDir()
+	for _, p := range []string{os.Getenv("PLAYASLOEWE_SAVES"), a.cfg.SavesPath, savedGames(), filepath.Join(home, "Saved Games")} {
+		if d := savesDirOf(p); d != "" {
+			return d
+		}
+	}
+	return ""
+}
+
+// expected returns what the archive should hold for the game files as they are now.
+func (a *app) expected(pac string, wanted []string) ([]byte, error) {
+	var stamp strings.Builder
+	for _, l := range languages {
+		for _, k := range []string{"table", "script"} {
+			if st, err := os.Stat(filepath.Join(pac, k+l+".pac")); err == nil {
+				fmt.Fprintf(&stamp, "%s%s %x %x\n", k, l, st.ModTime().UnixNano(), st.Size())
+			}
+		}
+	}
+	e, _ := json.Marshal(a.cfg.Crafts)
+	fmt.Fprintf(&stamp, "%s\n%s", pac, e)
+	who := strings.Join(wanted, ",")
+	if c, ok := a.built[who]; ok && c.stamp == stamp.String() {
+		return c.b, c.err
+	}
+	b, err := buildMod(pac, wanted, a.cfg.Crafts)
+	if a.built == nil {
+		a.built = map[string]build{}
+	}
+	if err == nil || !errors.Is(err, fs.ErrPermission) && !isLocked(err) { // those can pass
+		a.built[who] = build{stamp.String(), b, err}
+	}
+	return b, err
+}
+
+func friendly(err error) string {
+	switch {
+	case isLocked(err):
+		return "The game or Steam is using its files. Close the game, then try again."
+	case errors.Is(err, fs.ErrPermission):
+		return "Windows blocked access to the game folder. Close the game and try again. If you use controlled folder access, allow this app in Windows Security."
+	}
+	s := err.Error()
+	return strings.ToUpper(s[:1]) + s[1:] + "."
+}
+
+// state is everything the window shows.
+type state struct {
+	AppVersion  string `json:"appVersion"`
+	GamePath    string `json:"gamePath"`
+	SavesPath   string `json:"savesPath"`
+	CustomGame  bool   `json:"customGame"`
+	CustomSaves bool   `json:"customSaves"`
+	Running     bool   `json:"running"`
+
+	Mod     string `json:"mod"`     // "out", "in", "taken" by another mod, or "" without a game
+	Stale   bool   `json:"stale"`   // the archive no longer fits the game or this app
+	Problem string `json:"problem"` // why they can't be added to this copy of the game
+	File    string `json:"file"`
+
+	People []personInfo `json:"people"`
+
+	Saves  []saveInfo `json:"saves"`  // the ones someone is in
+	Unread int        `json:"unread"` // how many could not be read
+}
+
+type personInfo struct {
+	ID     string      `json:"id"`
+	Name   string      `json:"name"`
+	Joins  bool        `json:"joins"`
+	Crafts []craftInfo `json:"crafts"`
+}
+
+// chosen returns who the player wants in the party.
+func (a *app) chosen() []string {
+	out := []string{}
+	for _, p := range people {
+		if !slices.Contains(a.cfg.Away, p.key) {
+			out = append(out, p.key)
+		}
+	}
+	return out
+}
+
+// wanted returns who joins: those in the archive if there is one, or those the player chose.
+func (a *app) wanted(m mark, there bool) []string {
+	if !there {
+		return a.chosen()
+	}
+	out := []string{}
+	for _, p := range people {
+		if slices.Contains(m.People, p.key) {
+			out = append(out, p.key)
+		}
+	}
+	return out
+}
+
+func (a *app) state() state {
+	pac, dir := a.findGame(), a.findSaves()
+	s := state{AppVersion: version, SavesPath: dir, CustomGame: a.cfg.GamePath != "", CustomSaves: a.cfg.SavesPath != "",
+		GamePath: strings.TrimSuffix(pac, filepath.Join(string(filepath.Separator), "pac", "steam")), Running: gameRunning()}
+	if dir != "" {
+		s.Saves, s.Unread, _ = a.savesWithPeople(dir)
+	}
+	if s.Saves == nil {
+		s.Saves = []saveInfo{}
+	}
+	s.File = filepath.Join(pac, modFile)
+	m, mine, err := readMark(s.File)
+	wanted := a.wanted(m, mine)
+	for _, p := range people {
+		s.People = append(s.People, personInfo{p.key, p.name, slices.Contains(wanted, p.key), a.cfg.Crafts.info(p)})
+	}
+	if pac == "" {
+		s.File = ""
+		return s
+	}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		s.Mod = "out"
+	case !mine:
+		s.Mod = "taken"
+	default:
+		s.Mod = "in"
+	}
+	want, err := a.expected(pac, wanted)
+	if err != nil {
+		s.Problem = friendly(err)
+	} else if s.Mod == "in" {
+		have, err := os.ReadFile(s.File)
+		s.Stale = err != nil || !bytes.Equal(have, want)
+	}
+	return s
+}
+
+var errRunning = errors.New("the game is open. Close it first, because it only looks for changes when it starts")
+
+// install writes the archive, or replaces the one this app made before.
+func (a *app) install() error {
+	pac := a.findGame()
+	if pac == "" {
+		return errors.New("the game was not found")
+	}
+	if gameRunning() {
+		return errRunning
+	}
+	file := filepath.Join(pac, modFile)
+	m, mine, err := readMark(file)
+	if !mine && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("another mod already uses %s, so nothing was changed", modFile)
+	}
+	b, err := a.expected(pac, a.wanted(m, mine))
+	if err != nil {
+		return err
+	}
+	return writeFile(file, b)
+}
+
+// setWho keeps who should join, and puts that into the game if the archive is there.
+func (a *app) setWho(who []string) error {
+	for _, k := range who {
+		if known(k) == nil {
+			return errors.New("the app doesn't know one of them")
+		}
+	}
+	before := a.cfg.Away
+	a.cfg.Away = nil
+	for _, p := range people {
+		if !slices.Contains(who, p.key) {
+			a.cfg.Away = append(a.cfg.Away, p.key)
+		}
+	}
+	pac := a.findGame()
+	file := filepath.Join(pac, modFile)
+	var err error
+	if _, mine, _ := readMark(file); pac != "" && mine {
+		if gameRunning() {
+			err = errRunning
+		} else {
+			var b []byte
+			if b, err = a.expected(pac, a.chosen()); err == nil {
+				err = writeFile(file, b)
+			}
+		}
+	}
+	if err != nil {
+		a.cfg.Away = before
+		return err
+	}
+	return a.saveSettings()
+}
+
+// setCrafts keeps new numbers for the crafts, and puts them into the game if the archive is there.
+func (a *app) setCrafts(e edits) error {
+	if err := e.check(); err != nil {
+		return err
+	}
+	before := a.cfg.Crafts
+	a.cfg.Crafts = e.known()
+	err := a.saveSettings()
+	if err == nil {
+		if _, mine, _ := readMark(filepath.Join(a.findGame(), modFile)); mine {
+			err = a.install()
+		}
+	}
+	if err != nil {
+		a.cfg.Crafts = before
+		a.saveSettings()
+	}
+	return err
+}
+
+func (a *app) remove() error {
+	if gameRunning() {
+		return errRunning
+	}
+	file := filepath.Join(a.findGame(), modFile)
+	_, mine, err := readMark(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if !mine {
+		return fmt.Errorf("%s belongs to another mod, so it was not removed", modFile)
+	}
+	return os.Remove(file)
+}
+
+func (a *app) allowed(r *http.Request, token string) bool {
+	return r.Host == a.host && token == a.token
+}
+
+func (a *app) api(fn func(r *http.Request) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !a.allowed(r, r.Header.Get("X-Token")) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if fn != nil {
+			if err := fn(r); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]string{"error": friendly(err)})
+				return
+			}
+		}
+		json.NewEncoder(w).Encode(a.state())
+	}
+}
+
+func (a *app) routes() http.Handler {
+	m := http.NewServeMux()
+	sub, _ := fs.Sub(uiFiles, "ui")
+	files := http.FileServer(http.FS(sub))
+	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != a.host {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		files.ServeHTTP(w, r)
+	})
+	m.HandleFunc("GET /api/state", a.api(nil))
+	m.HandleFunc("POST /api/add", a.api(func(*http.Request) error { return a.install() }))
+	m.HandleFunc("POST /api/who", a.api(func(r *http.Request) error {
+		var b struct{ Who []string }
+		if json.NewDecoder(r.Body).Decode(&b) != nil || b.Who == nil {
+			return errors.New("the app didn't understand who should join")
+		}
+		return a.setWho(b.Who)
+	}))
+	m.HandleFunc("POST /api/remove", a.api(func(*http.Request) error { return a.remove() }))
+	m.HandleFunc("POST /api/crafts", a.api(func(r *http.Request) error {
+		var b struct{ Crafts edits }
+		if json.NewDecoder(r.Body).Decode(&b) != nil {
+			return errors.New("these are not whole numbers")
+		}
+		return a.setCrafts(b.Crafts)
+	}))
+	m.HandleFunc("POST /api/path", a.api(func(r *http.Request) error {
+		var b struct{ Game, Saves *string }
+		json.NewDecoder(r.Body).Decode(&b)
+		// An empty path goes back to finding the folder automatically.
+		if b.Game != nil {
+			if *b.Game = clean(*b.Game); *b.Game != "" && pacDirOf(*b.Game) == "" {
+				return errors.New("no game files in that folder. Choose the one that contains sora_1st.exe")
+			}
+			a.cfg.GamePath = *b.Game
+		}
+		if b.Saves != nil {
+			if *b.Saves = clean(*b.Saves); *b.Saves != "" && savesDirOf(*b.Saves) == "" {
+				return errors.New("no saves in that folder. Choose the one named savedata")
+			}
+			a.cfg.SavesPath = *b.Saves
+		}
+		return a.saveSettings()
+	}))
+	// The screenshot the game stored with a save.
+	m.HandleFunc("GET /shot", func(w http.ResponseWriter, r *http.Request) {
+		slot := r.URL.Query().Get("slot")
+		if !a.allowed(r, r.URL.Query().Get("t")) || !slotName.MatchString(slot) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		a.mu.Lock()
+		dir := a.findSaves()
+		a.mu.Unlock()
+		http.ServeFile(w, r, filepath.Join(dir, slot, "icon0.png"))
+	})
+	// Held open by the window, so the app knows when to quit.
+	m.HandleFunc("GET /alive", func(w http.ResponseWriter, r *http.Request) {
+		if !a.allowed(r, r.URL.Query().Get("t")) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, ": ok\n\n")
+		w.(http.Flusher).Flush()
+		a.windows.Add(1)
+		a.seen.Store(true)
+		<-r.Context().Done()
+		a.windows.Add(-1)
+	})
+	return m
+}
+
+func openWindow(url, dir string) {
+	for _, root := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LocalAppData")} {
+		for _, exe := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
+			p := filepath.Join(root, exe)
+			if _, err := os.Stat(p); root == "" || err != nil {
+				continue
+			}
+			// A guest window never signs in, so Edge doesn't offer to sync a new profile.
+			c := exec.Command(p, "--app="+url, "--guest", "--user-data-dir="+filepath.Join(dir, "browser"),
+				"--disable-sync", "--no-first-run", "--no-default-browser-check", "--window-size=1000,760")
+			if c.Start() == nil {
+				go c.Wait()
+				return
+			}
+		}
+	}
+	if err := exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start(); err != nil {
+		alert("Could not open a browser window. Open this address yourself:\n\n" + url)
+	}
+}
+
+func main() {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		alert("Could not find a place to keep settings: " + err.Error())
+		return
+	}
+	a := &app{dir: filepath.Join(base, "PlayAsLoewe")}
+	if err := os.MkdirAll(a.dir, 0o755); err != nil {
+		alert("Could not create the settings folder: " + err.Error())
+		return
+	}
+	if b, err := os.ReadFile(filepath.Join(a.dir, "settings.json")); err == nil {
+		json.Unmarshal(b, &a.cfg)
+	}
+	a.cfg.Crafts = a.cfg.Crafts.known()
+	k := make([]byte, 16)
+	rand.Read(k)
+	a.token = hex.EncodeToString(k)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		alert("Could not start: " + err.Error())
+		return
+	}
+	a.host = l.Addr().String()
+	url := "http://" + a.host + "/#" + a.token
+	if os.Getenv("PLAYASLOEWE_NOOPEN") != "" {
+		fmt.Println(url)
+	} else {
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			cache = base
+		}
+		openWindow(url, filepath.Join(cache, "PlayAsLoewe"))
+	}
+	go func() {
+		idle := 0
+		for range time.Tick(time.Second) {
+			if a.windows.Load() > 0 {
+				idle = 0
+			} else if idle++; (a.seen.Load() && idle > 6) || idle > 180 {
+				a.mu.Lock() // let a change in progress finish
+				os.Exit(0)
+			}
+		}
+	}()
+	http.Serve(l, a.routes())
+}

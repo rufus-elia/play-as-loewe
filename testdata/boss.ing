@@ -1,0 +1,26 @@
+prelude fn btl_ai_skill = system[13,33](num, str, num, num, str, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, str, str, str) calls {
+};
+
+// A stand-in for the script of the fight against him. The tests put it into their tiny game.
+
+fn SkillTable() {
+	btl_ai_skill(1000, "BEC", 1, 0, "C", 265, 2, 1.0, 0,
+		12, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlAttack1", "", "");
+	btl_ai_skill(1002, "BEC", 2, 0, "C", 293, 4, 2.5, 0,
+		12, 160, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft01", "Smashing Sword", "");
+	btl_ai_skill(1003, "BSCI", 2, 0, "C", 293, 0, 3, 0,
+		135, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft02", "Body-Split", "");
+	btl_ai_skill(1004, "BEC", 2, 0, "C", 277, 15, 3.5, 0,
+		12, 140, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft03", "Zero Storm", "");
+	btl_ai_skill(1005, "BEC", 2, 0, "C", 257, 100, 1, 0,
+		47, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft04", "Anti-Sept Zero", "");
+	btl_ai_skill(1007, "BECI", 3, 0, "CM", 293, 100, 6, 0,
+		12, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 100, "AniBtlSCraft00", "Demon Flames", "");
+	return;
+}

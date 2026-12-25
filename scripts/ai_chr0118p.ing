@@ -1,0 +1,24 @@
+prelude fn btl_ai_algo = system[13,34](num, str, num, num, num, num, num, num, num, num) calls {
+};
+prelude fn btl_ai_summon = system[13,35](num, str, num, num) calls {
+};
+
+// Loewe as a party member. His crafts are in the table of crafts, like those of the
+// others, so all this script adds is the double he makes with Body-Split.
+
+fn SkillTable() {
+	return;
+}
+
+// Only used if the game ever makes him act by himself. The other party members have the same.
+fn Routine00() {
+	btl_ai_algo(62, "", 100, 255, 0, 0, 0, 0, 0, 0);
+	return;
+}
+
+// 128 is how the game marks a copy of a party member: it takes over his stats, acts by
+// itself, and there can only be one. The 1 at the end makes it vanish when he falls.
+fn SummonTable() {
+	btl_ai_summon(128, "chr0118p_e01", 0, 1);
+	return;
+}

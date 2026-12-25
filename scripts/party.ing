@@ -1,0 +1,206 @@
+prelude fn chr_status_add_craft = return system[24,2](num, num = 0) calls {
+};
+prelude fn chr_status_check_equip = return system[24,10](num, num) calls {
+};
+prelude fn chr_status_clear_craft = system[24,1](num) calls {
+};
+prelude fn chr_status_get = return system[24,21](num, num) calls {
+};
+prelude fn chr_status_reset_equip = system[24,9](num, num) calls {
+};
+prelude fn chr_status_reset_quartz = system[24,12](num, num) calls {
+};
+prelude fn chr_status_set = system[24,0](num, num, num = 0) calls {
+};
+prelude fn chr_status_set_equip = system[24,8](num, num, num, num = 0) calls {
+};
+prelude fn chr_status_set_quartz_slot_level = system[24,14](num, num, num, num = 0) calls {
+};
+prelude fn flag = return system[0,0](num) calls {
+};
+prelude fn item_count_get = return system[16,2](num) calls {
+};
+prelude fn item_sub = system[16,1](num, num = 1) calls {
+};
+prelude fn party_apply_charas = system[12,6](num = 0) calls {
+};
+prelude fn party_check_flag = return system[12,21](num, num, num = -1) calls {
+};
+prelude fn party_get_chr_count = return system[12,8](num = -1) calls {
+};
+prelude fn party_get_chrid = return system[12,7](num, num = -1) calls {
+};
+prelude fn party_is_join = return system[12,5](num, num = -1) calls {
+};
+prelude fn party_is_leader = return system[12,11](num, num = -1) calls {
+};
+prelude fn party_join = system[12,1](num, num = -1, num = 0) calls {
+};
+prelude fn party_separate = system[12,2](num, num = -1) calls {
+};
+prelude fn party_set_leader = system[12,3](num, num = -1) calls {
+};
+prelude fn party_get_current = return system[12,24]() calls {
+};
+
+// Loewe and Richard join and leave the party with the story.
+//
+// The app links this into the player's own copy of scena/system. The game runs
+// DebugProc at the end of every map load, and its own version is empty.
+//
+// 117 is Loewe and 158 is Richard. 950 and 951 are their swords.
+
+// The app puts a 1 here if the player wants him in the party, and a 0 if not.
+fn LoeweWanted() {
+	return 90117;
+}
+
+fn RichardWanted() {
+	return 90158;
+}
+
+fn DebugProc() {
+	if flag(48) { // a story scene is running
+		return;
+	}
+	var var0 = WhoIsHere();
+	if !LoeweWanted() {
+		GoHome(117, 950);
+	}
+	if !RichardWanted() {
+		GoHome(158, 951);
+	}
+	if party_get_current() == 0 {
+		var var1 = FreePlaces();
+		if LoeweWanted() {
+			var1 = var1 - ComeAlong(117, 950, var1);
+		}
+		if RichardWanted() {
+			ComeAlong(158, 951, var1);
+		}
+	}
+	if WhoIsHere() != var0 {
+		party_apply_charas(32); // once for both: this loads and places them
+	}
+	return;
+}
+
+fn WhoIsHere() {
+	var var0 = 0;
+	if party_is_join(117) {
+		var0 = 1;
+	}
+	if party_is_join(158) {
+		var0 = var0 + 2;
+	}
+	return var0;
+}
+
+// How many of the two fit in. Four can fight at once. They only come along with Estelle or
+// Joshua, and never when the story puts guests in the party.
+fn FreePlaces() {
+	var var0 = party_get_chr_count();
+	var var1 = 0;
+	var var2 = 4;
+	var var3 = 0;
+	while var1 < var0 {
+		var var4 = party_get_chrid(var1);
+		if var4 != 117 && var4 != 158 {
+			if party_check_flag(var4, 1) || party_check_flag(var4, 512) || party_check_flag(var4, 1024) {
+				return 0;
+			}
+			if !party_check_flag(var4, 2) {
+				var2 = var2 - 1;
+			}
+			if var4 == 0 || var4 == 1 {
+				var3 = 1;
+			}
+		}
+		var1 = var1 + 1;
+	}
+	if !var3 || var2 < 0 {
+		return 0;
+	}
+	return var2;
+}
+
+// Lets him join if there is a place, or step out if there is none. Returns the places he takes.
+fn ComeAlong(arg0: num, arg1: num, arg2: num) {
+	if party_is_join(arg0) {
+		if arg2 > 0 {
+			Equip(arg0, arg1);
+			return 1;
+		}
+		StepOut(arg0, 0);
+		return 0;
+	}
+	if arg2 <= 0 {
+		return 0;
+	}
+	chr_status_set(arg0, 0, chr_status_get(0, 0)); // Estelle's level, if his is lower
+	chr_status_set_quartz_slot_level(arg0, 6, 1);  // open all his quartz slots
+	Equip(arg0, arg1);
+	chr_status_set(arg0, 4);                       // full HP and EP
+	party_join(arg0);
+	return 1;
+}
+
+// Gives him his sword, unless he wears it or it is in the inventory, and teaches him the crafts
+// he doesn't know yet. Someone who joined before the app had those gets them here too.
+fn Equip(arg0: num, arg1: num) {
+	if !chr_status_check_equip(arg0, arg1) && item_count_get(arg1) == 0 {
+		chr_status_set_equip(arg0, 0, arg1, 1);
+	}
+	chr_status_add_craft(arg0);
+	return;
+}
+
+// The game keeps the leader's place in the party and not who it is, so when someone before him
+// leaves, the wrong one leads. If he was the leader himself, Estelle or Joshua takes over.
+fn StepOut(arg0: num, arg1: num) {
+	var var0 = party_get_chr_count(arg1);
+	var var1 = 0;
+	var var2 = 0;
+	if !party_is_join(0, arg1) {
+		var2 = 1;
+	}
+	while var1 < var0 {
+		var var3 = party_get_chrid(var1, arg1);
+		if var3 != arg0 && party_is_leader(var3, arg1) {
+			var2 = var3;
+		}
+		var1 = var1 + 1;
+	}
+	party_separate(arg0, arg1);
+	if party_is_join(var2, arg1) && !party_is_leader(var2, arg1) {
+		party_set_leader(var2, arg1);
+	}
+	return;
+}
+
+// Takes him out of the party for good, so that the save works without him.
+fn GoHome(arg0: num, arg1: num) {
+	var var0 = 0;
+	while var0 < 10 { // his gear goes back to the inventory
+		chr_status_reset_equip(arg0, var0);
+		var0 = var0 + 1;
+	}
+	var0 = item_count_get(arg1);
+	if var0 > 0 { // except for his sword, which the game doesn't know without the mod
+		item_sub(arg1, var0);
+	}
+	var0 = 0;
+	while var0 < 6 { // his quartz goes back too
+		chr_status_reset_quartz(arg0, var0);
+		var0 = var0 + 1;
+	}
+	chr_status_clear_craft(arg0);
+	var0 = 0;
+	while var0 < 4 { // the game keeps four parties
+		if party_is_join(arg0, var0) {
+			StepOut(arg0, var0);
+		}
+		var0 = var0 + 1;
+	}
+	return;
+}

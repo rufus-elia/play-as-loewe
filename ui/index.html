@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play as Loewe and Richard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 31l-3-4V11h6v16z' fill='%23f3a24f'/%3E%3Cpath d='M8 8h16v3H8zM14.5 1h3v7h-3z' fill='%23dfe3ee'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Play as Loewe and Richard</h1>
+  <button id="settingsBtn">Settings</button>
+</header>
+<div id="notice" class="notice" role="status" hidden></div>
+<main id="main" hidden>
+  <section class="say" aria-live="polite">
+    <h2 id="headline"></h2>
+    <p id="text"></p>
+    <div id="who"></div>
+    <div class="actions" id="actions"></div>
+  </section>
+  <svg class="swords" viewBox="0 0 240 560" aria-hidden="true">
+    <defs>
+      <linearGradient id="ember" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffe3a6"/><stop offset=".35" stop-color="#f3a24f"/><stop offset=".75" stop-color="#d9512f"/><stop offset="1" stop-color="#8f2230"/>
+      </linearGradient>
+      <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f97dc"/><stop offset=".5" stop-color="#b4c9f5"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#e2603a" stop-opacity=".55"/><stop offset="1" stop-color="#e2603a" stop-opacity="0"/></radialGradient>
+      <radialGradient id="light"><stop offset="0" stop-color="#7f9cf0" stop-opacity=".5"/><stop offset="1" stop-color="#7f9cf0" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g id="sword-loewe" transform="translate(-36)">
+      <ellipse class="lit" cx="100" cy="330" rx="66" ry="225" fill="url(#glow)"/>
+      <path class="steel" d="M91 150h18l5 330-14 52-14-52z"/>
+      <path class="edge" d="M100 150v382l-14-52 5-330z"/>
+      <path class="lit" d="M91 150h18l5 330-14 52-14-52z" fill="url(#ember)"/>
+      <path class="hilt" d="M96 34h8v92h-8zM40 126l60-8 60 8-8 12-52 12-52-12zM100 12l11 12-11 12-11-12z"/>
+    </g>
+    <g id="sword-richard" transform="translate(76)">
+      <ellipse class="lit" cx="100" cy="330" rx="66" ry="225" fill="url(#light)"/>
+      <path class="steel" d="M91 142h18c3 120 1 235-10 325-4 28-9 46-18 65 3-30 3-60 3-90z"/>
+      <path class="edge" d="M101 142h8c3 120 1 235-10 325-4 28-9 46-18 65 11-34 13-62 14-95z"/>
+      <path class="lit" d="M91 142h18c3 120 1 235-10 325-4 28-9 46-18 65 3-30 3-60 3-90z" fill="url(#dawn)"/>
+      <path class="hilt" d="M91 14h18v110H91zM66 126h68q5 0 5 5t-5 5H66q-5 0-5-5t5-5z"/>
+    </g>
+  </svg>
+  <section id="savesBox" hidden>
+    <h3 id="savesTitle"></h3>
+    <p id="savesText"></p>
+    <ul id="saves"></ul>
+  </section>
+  <div id="people"></div>
+</main>
+<footer id="changes" hidden>
+  <span id="changesText" role="status"></span>
+  <button id="discardBtn">Discard</button>
+  <button id="applyBtn" class="primary"></button>
+</footer>
+<section id="findGame" class="setup" hidden>
+  <h2>Find your game</h2>
+  <p>Paste the folder that contains <b>sora_1st.exe</b>. In Steam, right-click the game, then choose Manage and Browse local files.</p>
+  <form><input type="text" required aria-label="Game folder" placeholder="C:\Program Files (x86)\Steam\steamapps\common\Trails in the Sky 1st Chapter"><button class="primary">Open game</button></form>
+</section>
+<dialog id="settings">
+  <h2>Settings</h2>
+  <form class="folder" id="gameForm">
+    <label for="gamePath">Game folder</label>
+    <input id="gamePath" type="text" required spellcheck="false">
+    <div class="line"><button>Change folder</button><button type="button">Find through Steam</button></div>
+  </form>
+  <form class="folder" id="savesForm">
+    <label for="savesPath">Saves folder</label>
+    <input id="savesPath" type="text" required spellcheck="false">
+    <div class="line"><button>Change folder</button><button type="button">Use the usual folder</button></div>
+  </form>
+  <dl>
+    <div><dt>File this app adds<small id="file"></small></dt></div>
+    <div><dt>App version</dt><dd id="appVersion"></dd></div>
+    <div><dt>Licenses</dt><dd><a href="licenses.txt" target="_blank">Read</a></dd></div>
+  </dl>
+  <button id="settingsClose">Close</button>
+</dialog>
+<dialog id="confirm"><h2></h2><p></p><div class="actions"></div></dialog>
+<div id="toast" role="alert" popover="manual"></div>
+<script src="app.js"></script>
+</body>
+</html>

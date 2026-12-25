@@ -1,0 +1,19 @@
+prelude fn chr_create = system[1,28](num, str = "", str = "", num = 0) calls {
+};
+prelude fn chr_set_display_name = system[1,120](num, str) calls {
+};
+prelude fn chr_turn_to = system[1,14](num, num, num, num = 0, num = 3) calls {
+};
+prelude fn chr_wait_animeclip_frame = system[1,26](num, num, num = 0) calls {
+};
+
+// A stand-in for the only story scene with Loewe in it. The tests put it into their tiny game.
+
+fn Scene() {
+	chr_create(117);
+	chr_set_display_name(117, "Silver-Haired Young Man");
+	system[5,6](117, 15, 14, 11, 37854);
+	chr_turn_to(117, -359.9, 170.0);
+	chr_wait_animeclip_frame(116, 117);
+	return;
+}
