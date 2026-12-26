@@ -530,7 +530,7 @@ fn AniDamage(arg0: num = 0.2) {
 
 // "Heh, you'd better entertain me", when the player switches to him.
 fn AniVoiceFieldChange() {
-	common.AniVoiceFieldChange(12068, 12068);
+	common.AniVoiceFieldChange(12072, 12072); // short, like the lines of the others
 	return;
 }
 

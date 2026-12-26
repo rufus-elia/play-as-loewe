@@ -1,0 +1,691 @@
+prelude fn begin_async = system[0,16](num = 0) calls {
+};
+prelude fn chr_add_animeclip_table = system[1,32](num, str, str, str = "", str = "") calls {
+};
+prelude fn chr_attach_bind_chr_animeclip = system[1,76](num, num, str) calls {
+};
+prelude fn chr_attach_chr = system[1,140](num, str, num, num = 0.0, num = 0.0, num = 0.0) calls {
+};
+prelude fn chr_attach_load_model = system[1,72](num, num, str, num = 0) calls {
+};
+prelude fn chr_attach_obj = system[1,74](num, num, str, str) calls {
+};
+prelude fn chr_attach_play_animeclip = system[1,77](num, num, str, num, num = 0, num = 0) calls {
+};
+prelude fn chr_attach_set_animeclip_speed = system[1,84](num, num, num, num = 0) calls {
+};
+prelude fn chr_create = system[1,28](num, str = "", str = "", num = 0) calls {
+};
+prelude fn chr_create_joint_controller = system[1,129](num, str) calls {
+};
+prelude fn chr_delete_joint_controller = system[1,130](num, str, num = 0.0, num = 0) calls {
+};
+prelude fn chr_detach_chr = system[1,141](num, num) calls {
+};
+prelude fn chr_detach_obj = system[1,75](num, num) calls {
+};
+prelude fn chr_face = system[1,94](num, str) calls {
+};
+prelude fn chr_is_play_animeclip = return system[1,43](num, str, num = 0) calls {
+};
+prelude fn chr_load_animeclip = system[1,33](num, str, str, str = "", str = "") calls {
+};
+prelude fn chr_move_forward = system[1,10](num, num, num, num = 1, num = 0) calls {
+};
+prelude fn chr_pin_ik = system[1,61](num, str, num, num = 0.0, num = 1) calls {
+};
+prelude fn chr_play_animeclip = system[1,23](num, str, num, num = 0, num = 0) calls {
+};
+prelude fn chr_release = system[1,29](num) calls {
+};
+prelude fn chr_reset_arm_ik_target_pos = system[1,58](num, str, num) calls {
+};
+prelude fn chr_reset_dynamic_bone = system[1,97](num, num = 1, num = 1) calls {
+};
+prelude fn chr_set_animeclip_blend_easing = system[1,44](num, num, num = 0) calls {
+};
+prelude fn chr_set_animeclip_blend_type = system[1,45](num, num, num = 0) calls {
+};
+prelude fn chr_set_animeclip_speed = system[1,27](num, num, num = 0) calls {
+};
+prelude fn chr_set_animeclip_weight = system[1,105](num, num, num, num = 0) calls {
+};
+prelude fn chr_set_arm_ik_target_pos = system[1,57](num, str, num, num, num, num, num) calls {
+};
+prelude fn chr_set_color = system[1,20](num, num, num, num, num = 0.0, num = 0, num = 0, num = 0) calls {
+};
+prelude fn chr_set_ik_influence = system[1,56](num, str, num, num) calls {
+};
+prelude fn chr_set_joint_pos = system[1,131](num, str, num, num, num, num, num = 0.0, num = 0) calls {
+};
+prelude fn chr_set_joint_rot = system[1,132](num, str, num, num, num, num, num = 0.0, num = 0) calls {
+};
+prelude fn chr_stop_animeclip = system[1,24](num, num, num = 0) calls {
+};
+prelude fn chr_update = system[1,128](num) calls {
+};
+prelude fn chr_wait_animeclip = system[1,25](num, num = 0) calls {
+};
+prelude fn effect_load = system[14,0](num, num, str, num = 0) calls {
+};
+prelude fn effect_set_color = system[14,19](num, num, num, num, num, num = 0.0, num = 0) calls {
+};
+prelude fn end_async = system[0,17]() calls {
+};
+prelude fn event_maya_scene_attach_camera = system[3,9](str, num = 0, num = 0) calls {
+};
+prelude fn event_maya_scene_attach_chr = system[3,11](num, str, num = 0) calls {
+};
+prelude fn event_maya_scene_detach_camera = system[3,10](num = 0, num = 0) calls {
+};
+prelude fn event_maya_scene_detach_chr = system[3,12](num, num = 0) calls {
+};
+prelude fn event_maya_scene_load_animeclip = system[3,2](str, str, num = 0) calls {
+};
+prelude fn event_maya_scene_play_animeclip = system[3,4](str, num = 0) calls {
+};
+prelude fn event_maya_scene_release = system[3,3](num = 0) calls {
+};
+prelude fn event_maya_scene_set_camera = system[3,19](num, num = 0) calls {
+};
+prelude fn event_maya_scene_set_origin = system[3,6](num, num, num, num, num, num = 0) calls {
+};
+prelude fn map_get_frame_count = return system[11,17]() calls {
+};
+prelude fn reset_end_hook_function = system[0,15]() calls {
+};
+prelude fn set_end_hook_function = system[0,14](str) calls {
+};
+prelude fn wait = system[0,6](num) calls {
+};
+
+// Mueller as a party member. The 1st Chapter has him in its story, but not the moves to fight with, so
+// this is what his script starts with. In the 2nd Chapter he can be in the party, and the app takes
+// nearly everything from there: his crafts, his attacks on the field, and how he moves. What is here
+// is the rest: what the 1st Chapter does in another way, and what it doesn't have.
+// Much of it is the same as in chr0120p.ing, which does this for Walter.
+//
+// His animations are called chr0161 here. The 1st Chapter has some called chr0112 like in the 2nd, but
+// those are leftovers of someone else. "this.X()" finds his own actions. His voice lines have other
+// numbers than in the 2nd Chapter, because the 1st one uses those for someone else: 3429 is 10429 here.
+
+// How the 1st Chapter makes the shadows in Blade Dancer. The 2nd has another command for it. This is
+// here so that his moves use this one.
+prelude fn btl_chr_create_clone(arg0: num, arg1: num, arg2: num = 0, arg3: num = 0) calls {
+} {
+	system[13,38](arg1, arg0, "", "", arg2, arg3);
+	return;
+}
+
+global ladder_arm: num;    // which hand moves next on a ladder
+
+// These are from the 2nd Chapter.
+global combo_count: num;
+global last_avoid_frame: num;
+global is_armed: num;
+global is_show_weapon: num;
+global motion_speed_mem: num;
+global jump_fattack1: num;
+
+// ----------------------------------------------------------------- animations
+
+fn AnimeClipTable() {
+	// field
+	chr_add_animeclip_table(1, "chrx100_m_damage", "damage");
+	chr_add_animeclip_table(1, "chr0161_m_dash", "dash");
+	chr_add_animeclip_table(1, "chr0161_m_dash_st", "dash_st");
+	chr_add_animeclip_table(1, "chrx000_m_door_open", "door_open_left_arm", "LeftShoulder");
+	chr_add_animeclip_table(1, "chrx000_m_door_open", "door_open_right_arm", "RightShoulder");
+	chr_add_animeclip_table(1, "chrx100_m_fall", "fall");
+	chr_add_animeclip_table(1, "chr0161_m_ladder_ed", "ladder_ed");
+	chr_add_animeclip_table(1, "chr0161_m_ladder_ed_l", "ladder_ed_l");
+	chr_add_animeclip_table(1, "chr0161_m_ladder_ed_r", "ladder_ed_r");
+	chr_add_animeclip_table(1, "chr0161_m_ladder_st", "ladder_st");
+	chr_add_animeclip_table(1, "chr0161_m_ladder_up_l", "ladder_up_l");
+	chr_add_animeclip_table(1, "chr0161_m_ladder_up_r", "ladder_up_r");
+	chr_add_animeclip_table(1, "chr0161_m_land", "land");
+	chr_add_animeclip_table(1, "chr0161_m_run", "run");
+	chr_add_animeclip_table(1, "chr0161_m_sit_wait", "sit_wait");
+	chr_add_animeclip_table(1, "chr0161_m_stop_run", "stop_run");
+	chr_add_animeclip_table(1, "chrx100_m_turn_l", "turn_l");
+	chr_add_animeclip_table(1, "chrx100_m_turn_l_140", "turn_l_140");
+	chr_add_animeclip_table(1, "chrx100_m_turn_l_35", "turn_l_35");
+	chr_add_animeclip_table(1, "chrx100_m_turn_r", "turn_r");
+	chr_add_animeclip_table(1, "chrx100_m_turn_r_35", "turn_r_35");
+	chr_add_animeclip_table(1, "chrx100_m_turn_r_140", "turn_r_140");
+	chr_add_animeclip_table(1, "chr0161_m_wait", "wait");
+	chr_add_animeclip_table(1, "chr0161_m_wait2", "wait2");
+	chr_add_animeclip_table(1, "chr0161_m_wait2_ed", "wait2_ed");
+	chr_add_animeclip_table(1, "chr0161_m_wait2_st", "wait2_st");
+	chr_add_animeclip_table(1, "chr0161_m_walk", "walk");
+
+	// battle
+	chr_add_animeclip_table(2, "chr0161_m_btl_aria", "btl_aria");
+	chr_add_animeclip_table(2, "chr0161_m_btl_aria_st", "btl_aria_st");
+	chr_add_animeclip_table(2, "chr0161_m_btl_armed", "btl_armed");
+	chr_add_animeclip_table(2, "chr0161_m_btl_arts", "btl_arts");
+	chr_add_animeclip_table(2, "chr0161_m_btl_arts_ed", "btl_arts_ed");
+	chr_add_animeclip_table(2, "chr0161_m_btl_arts_st", "btl_arts_st");
+	chr_add_animeclip_table(2, "chr0161_m_btl_backstep", "btl_backstep");
+	chr_add_animeclip_table(2, "chr0161_m_btl_damage", "btl_damage");
+	chr_add_animeclip_table(2, "chr0161_m_btl_dash", "btl_dash");
+	chr_add_animeclip_table(2, "chr0161_m_btl_dead", "btl_dead");
+	chr_add_animeclip_table(2, "chr0161_m_btl_dead_ed", "btl_dead_ed");
+	chr_add_animeclip_table(2, "chr0161_m_btl_dead_st", "btl_dead_st");
+	chr_add_animeclip_table(2, "chr0161_m_btl_disarm", "btl_disarm");
+	chr_add_animeclip_table(2, "chr0161_m_btl_disarm", "btl_disarm_d", "Up_Point", "Spine1");
+	chr_add_animeclip_table(2, "chr0161_m_btl_disarm", "btl_disarm_ls", "LeftShoulder");
+	chr_add_animeclip_table(2, "chr0161_m_btl_disarm_short", "btl_disarm_short");
+	chr_add_animeclip_table(2, "chr0161_m_btl_disarm", "btl_disarm_u", "Spine1", "LeftShoulder");
+	chr_add_animeclip_table(2, "chr0161_m_btl_fattack1", "btl_fattack1");
+	chr_add_animeclip_table(2, "chr0161_m_btl_fattack1_jump", "btl_fattack1_jump");
+	chr_add_animeclip_table(2, "chr0161_m_btl_fattack2", "btl_fattack2");
+	chr_add_animeclip_table(2, "chr0161_m_btl_fattack3", "btl_fattack3");
+	chr_add_animeclip_table(2, "chr0161_m_btl_fattack3to1", "btl_fattack3to1");
+	chr_add_animeclip_table(2, "chr0161_m_btl_fattack_charge", "btl_fattack_charge");
+	chr_add_animeclip_table(2, "chr0161_m_btl_guard", "btl_guard");
+	chr_add_animeclip_table(2, "chr0161_m_btl_item", "btl_item");
+	chr_add_animeclip_table(2, "chr0161_m_btl_jump_attack", "btl_jump_attack");
+	chr_add_animeclip_table(2, "chr0161_m_btl_knockdown", "btl_knockdown");
+	chr_add_animeclip_table(2, "chr0161_m_btl_knockdown_ed", "btl_knockdown_ed");
+	chr_add_animeclip_table(2, "chr0161_m_btl_knockdown_st", "btl_knockdown_st");
+	chr_add_animeclip_table(2, "chr0161_m_btl_rolling", "btl_rolling");
+	chr_add_animeclip_table(2, "chr0161_m_btl_rolling_back", "btl_rolling_back");
+	chr_add_animeclip_table(2, "chr0161_m_btl_run", "btl_run");
+	chr_add_animeclip_table(2, "chr0161_m_btl_stop_run", "btl_stop_run");
+	chr_add_animeclip_table(2, "chr0161_m_btl_turn_l", "btl_turn_l");
+	chr_add_animeclip_table(2, "chr0161_m_btl_turn_r", "btl_turn_r");
+	chr_add_animeclip_table(2, "chr0161_m_btl_wait", "btl_wait");
+	chr_add_animeclip_table(2, "chr0161_m_btl_wait_action_ed", "btl_wait_action_ed");
+	chr_add_animeclip_table(2, "chr0161_m_btl_wait_action_st", "btl_wait_action_st");
+	chr_add_animeclip_table(2, "chr0161_m_btl_wait_u", "btl_wait_u");
+	chr_add_animeclip_table(2, "chr0001_m_btl_wait", "btl_wait_add");
+	chr_add_animeclip_table(2, "chr0161_m_btl_wait_action", "btl_wait_action");
+	chr_add_animeclip_table(2, "chr0161_m_btl_walk", "btl_walk");
+	chr_add_animeclip_table(2, "chr0161_m_btl_weak", "btl_weak");
+	chr_add_animeclip_table(2, "chr0001_m_btl_weak", "btl_weak_add");
+	chr_add_animeclip_table(2, "chrx100_m_btl_walk_left_lf", "btl_walk_left", "Up_Point", "Spine1");
+	chr_add_animeclip_table(2, "chrx100_m_btl_walk_right_lf", "btl_walk_right", "Up_Point", "Spine1");
+	chr_add_animeclip_table(2, "chrx100_m_btl_run_back", "btl_run_back", "Up_Point", "Spine1");
+	chr_add_animeclip_table(2, "chrx100_m_btl_run_left_lf", "btl_run_left", "Up_Point", "Spine1");
+	chr_add_animeclip_table(2, "chrx100_m_btl_run_right_lf", "btl_run_right", "Up_Point", "Spine1");
+	chr_add_animeclip_table(2, "chr0161_m_btl_weak_ed", "btl_weak_ed");
+	chr_add_animeclip_table(2, "chr0161_m_buff", "btl_buff");
+	chr_add_animeclip_table(2, "chr0161_m_buff_ed", "btl_buff_ed");
+	chr_add_animeclip_table(2, "chr0161_m_ev31400_st", "ev31400_st");
+	chr_add_animeclip_table(2, "chr0161_m_btl_burst_cutin", "btl_burst_cutin");
+
+	// loaded for a craft (10) or the S-Craft (20)
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft01_01", "btl_craft01_01");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft01_02", "btl_craft01_02");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft01_03", "btl_craft01_03");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft02_00", "btl_craft02_00");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft02_01", "btl_craft02_01");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft02_01a", "btl_craft02_01a");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft02_02", "btl_craft02_02");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft02_03", "btl_craft02_03");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft03_01", "btl_craft03_01");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft04_01", "btl_craft04_01");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft04_02", "btl_craft04_02");
+	chr_add_animeclip_table(10, "chr0161_m_btl_craft04b_02", "btl_craft04b_02");
+	chr_add_animeclip_table(20, "chr0161_m_btl_s_craft00_01", "btl_s_craft00_01");
+	chr_add_animeclip_table(20, "chr0161_m_btl_s_craft00_02", "btl_s_craft00_02");
+	chr_add_animeclip_table(20, "chr0161_m_btl_s_craft00_03", "btl_s_craft00_03");
+	chr_add_animeclip_table(20, "chr0161_m_btl_s_craft00_04", "btl_s_craft00_04");
+
+	// fishing
+	chr_add_animeclip_table(0, "chrx100_m_mg_fish_st", "mg_fish_st");
+	chr_add_animeclip_table(0, "chrx100_m_mg_fish", "mg_fish");
+	chr_add_animeclip_table(0, "chrx100_m_mg_fish_ed", "mg_fish_ed");
+	chr_add_animeclip_table(0, "chrx100_m_mg_fish_hitting", "mg_fish_hitting");
+	chr_add_animeclip_table(0, "chrx100_m_mg_fish_result_st", "mg_fish_result_st");
+	chr_add_animeclip_table(0, "chrx100_m_mg_fish_result", "mg_fish_result");
+	common.AnimeClipTableMan();
+	return;
+}
+
+// 0 to 11 are his swings, the ground they break, and the light of the strongest. 18 is a flash.
+fn LoadResidentEffect() {
+	effect_load(65534, 5000, "battle/atk0112_00");
+	effect_load(65534, 5001, "battle/atk0112_01");
+	effect_load(65534, 5002, "battle/atk0112_02");
+	effect_load(65534, 5003, "battle/atk0112_03");
+	effect_load(65534, 5004, "battle/atk0112_04");
+	effect_load(65534, 5005, "battle/atk0112_05");
+	effect_load(65534, 5006, "battle/atk0112_06");
+	effect_load(65534, 5007, "battle/atk0112_07");
+	effect_load(65534, 5008, "battle/atk0112_08");
+	effect_load(65534, 5009, "battle/atk5106_10");
+	effect_load(65534, 5010, "battle/atk0112_09");
+	effect_load(65534, 5011, "battle/atk5000_11");
+	effect_load(65534, 5018, "battle/atk5000_08c");
+	return;
+}
+
+fn Init() {
+	combo_count = 0;
+	last_avoid_frame = -1;
+	is_armed = 0;
+	is_show_weapon = 0;
+	motion_speed_mem = 1;
+	jump_fattack1 = 0;
+	LoadEquip();
+	this.LoadDefaultEffect();
+	this.AniReset();
+	return;
+}
+
+fn LoadEquip() {
+	chr_attach_load_model(65534, 10, "equ0100");
+	return;
+}
+
+// -------------------------------------------------------------------- helpers
+
+fn Speed(arg0: num) {
+	if arg0 <= 0 {
+		return 1.0;
+	}
+	return arg0;
+}
+
+fn Blend(arg0: num, arg1: num) {
+	if arg0 < 0 {
+		return arg1;
+	}
+	return arg0;
+}
+
+// --------------------------------------------------------------- on the field
+
+fn AniLadderUpStart(arg0: num = 0.1, arg1: num = 1.0, arg2: num = 0) {
+	ladder_arm = 0;
+	common.AniLadderUpStart(arg0, arg1, arg2);
+	return;
+}
+
+fn AniLadderUp(arg0: num = 0.0, arg1: num = 1.0, arg2: num = 0) {
+	ladder_arm = common.AniLadderUp(arg0, arg1, arg2, ladder_arm);
+	return;
+}
+
+fn AniLadderUpEnd(arg0: num = 0.1, arg1: num = 1.0, arg2: num = 0) {
+	common.AniLadderUpEnd(arg0, arg1, arg2, ladder_arm);
+	return;
+}
+
+fn AniLadderDownStart(arg0: num = 0.4, arg1: num = 1.0, arg2: num = 0) {
+	ladder_arm = common.AniLadderDownStart(arg0, arg1, arg2);
+	return;
+}
+
+fn AniLadderDown(arg0: num = 0.0, arg1: num = 1.0, arg2: num = 0) {
+	ladder_arm = common.AniLadderDown(arg0, arg1, arg2, ladder_arm);
+	return;
+}
+
+fn AniLadderDownEnd(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
+	common.AniLadderDownEnd(arg0, arg1, arg2);
+	return;
+}
+
+fn AniVoiceFieldAttackChase() {
+	return;
+}
+
+fn AniVoiceFishCast() {
+	return;
+}
+
+// The 2nd Chapter has another attack here for right after a dodge, which the 1st doesn't know.
+fn AniChargeAttackEntry(arg0: num = 0.1) {
+	combo_count = 0;
+	tailcall AniFieldChargeAttack();
+	return;
+}
+
+// ------------------------------------------------------------- command battles
+
+fn AniBtlInit() {
+	combo_count = 0;
+	chr_reset_dynamic_bone(65534);
+	return;
+}
+
+fn AniBtlRolling(arg0: num = 0.1) {
+	combo_count = 0;
+	last_avoid_frame = map_get_frame_count();
+	set_end_hook_function("AniBtlRollingEndHook");
+	btlcom.AniBtlRolling(arg0, 1074, 10412, 10413);
+	tailcall AniBtlWait(0.0);
+	return;
+}
+
+fn AniBtlRollingEndHook() {
+	chr_move_forward(65534, 0.0, 0.0);
+	return;
+}
+
+fn AniBtlBackRolling(arg0: num = 0.1) {
+	combo_count = 0;
+	last_avoid_frame = map_get_frame_count();
+	btlcom.AniBtlBackRolling(arg0, 1074, 10412, 10413, 1, 0, 0);
+	chr_set_animeclip_blend_easing(65534, 2);
+	tailcall AniBtlWait(0.3);
+	return;
+}
+
+fn AniBtlItem(arg0: num = 0.1) {
+	this.DefaultBtlFace();
+	btlcom.AniBtlItem(arg0, 1.0, 0, 10494, 0.141, 1.548, 0.37, 25, 6);
+	return;
+}
+
+// "Very well", when the player switches to him.
+fn AniVoiceFieldChange() {
+	common.AniVoiceFieldChange(13810, 13811);
+	return;
+}
+
+// The next four are the way the 1st Chapter does it, because its command that waits for a clip can't
+// say if that one was still playing.
+
+fn AniBtlDamage(arg0: num = 0.1) {
+	this.AniAttachWeapon();
+	chr_play_animeclip(65534, "btl_damage", arg0, 2);
+	chr_face(65534, "#G[3#66w1]#L[7#66w0[autoE0]]#M[2#66w8[autoM8]]#B_0#g[6#66w1]#l[3#66w0[autoL0]]");
+	this.AniBtlVoiceDamage();
+	chr_wait_animeclip(65534);
+	return;
+}
+
+// He takes a hit on top of what he is doing: arg0 is the clip under it.
+fn Flinch(arg0: str, arg1: num, arg2: num) {
+	this.AniAttachWeapon();
+	chr_play_animeclip(65534, arg0, 0.0, 1);
+	chr_update(65534);
+	set_end_hook_function("FlinchEndHook");
+	chr_set_animeclip_blend_easing(65534, 3, 1);
+	chr_play_animeclip(65534, "btl_damage", arg1, 0, 1);
+	chr_set_animeclip_blend_type(65534, 14, 1);
+	chr_set_animeclip_weight(65534, 0.4, arg1, 1);
+	chr_pin_ik(65534, "LeftUpLeg", 1);
+	chr_pin_ik(65534, "RightUpLeg", 1);
+	this.AniBtlVoiceDamage(arg2);
+	chr_wait_animeclip(65534, 1);
+	reset_end_hook_function();
+	chr_pin_ik(65534, "LeftUpLeg", 0, 0.2);
+	chr_pin_ik(65534, "RightUpLeg", 0, 0.2);
+	return;
+}
+
+fn FlinchEndHook() {
+	chr_set_animeclip_weight(65534, 0.0, 0, 1);
+	chr_pin_ik(65534, "LeftUpLeg", 0, 0.2);
+	chr_pin_ik(65534, "RightUpLeg", 0, 0.2);
+	chr_stop_animeclip(65534, 0.0, 1);
+	return;
+}
+
+fn AniBtlDamageAria(arg0: num = 0.2) {
+	Flinch("btl_aria", arg0, 0);
+	chr_play_animeclip(65534, "btl_aria", 0.1, 1);
+	return;
+}
+
+fn AniBtlDamageWeak(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
+	Flinch("btl_weak", arg0, arg2);
+	chr_play_animeclip(65534, "btl_weak", 0.6, 1);
+	return;
+}
+
+fn AniBtlDead(arg0: num = 0.1, arg1: num = 1.0, arg2: num = 0, arg3: num = 0) {
+	if arg2 & 64 {
+		chr_play_animeclip(65534, "btl_dead", 0.2, 1);
+		return;
+	}
+	if arg3 == 0 {
+		system[6,34](65534, 10506);
+	}
+	this.AniAttachWeapon();
+	this.AniDetachOrbmentAria();
+	chr_play_animeclip(65534, "btl_dead_st", arg0);
+	chr_face(65534, "#G[5]#L[9]#M[X#120wF]#B_0#l[3#0x]");
+	chr_wait_animeclip(65534);
+	chr_play_animeclip(65534, "btl_dead", 0, 1);
+	return;
+}
+
+// -------------------------------------------------------------- chain attacks
+// arg0: does this blow count as damage. arg1: a marker the camera follows.
+
+fn AniBtlBraveAtkRush(arg0: num = 0, arg1: num = 59900) {
+	this.AniBtlSupportAttack(arg0, 1, arg1, 1, 0, 1, 11);
+	return;
+}
+
+fn AniBtlBraveAtkRush2(arg0: num = 0, arg1: num = 59900) {
+	this.AniBtlSupportAttack(arg0, 1, arg1, 1, 1, 0, 12);
+	btlcom.AniBtlBraveAttackImpact();
+	return;
+}
+
+fn AniBtlBraveAtkBurstLeader(arg0: num = 0, arg1: num = 59900) {
+	this.AniBtlSupportAttack(arg0, 1, arg1, 0, 1, 1, 21);
+	return;
+}
+
+fn AniBtlBraveAtkBurstPartner(arg0: num = 0, arg1: num = 59900) {
+	this.AniBtlSupportAttack(arg0, 1, arg1, 0, 0, 1, 22);
+	return;
+}
+
+// His part of the split screen. arg1: camera, arg2: scene, arg3: colour effect,
+// arg4 to arg6: times, arg7 to arg9: how far he slides.
+fn AniBtlBraveAtkBurstCutin(arg0: num, arg1: num, arg2: num, arg3: num, arg4: num, arg5: num, arg6: num, arg7: num, arg8: num, arg9: num) {
+	var var0 = 0;
+	if arg0 {
+		var0 = -0.1;
+	}
+	this.AniDetachOrbmentAria();
+	this.AniAttachWeapon();
+
+	event_maya_scene_load_animeclip("chr0161_m_btl_burst_cutin_gs", "btl_burst_cutin_gs", arg2);
+	event_maya_scene_set_camera(arg1, arg2);
+	event_maya_scene_attach_camera("gameCamera", arg2);
+	event_maya_scene_attach_chr(65534, "Game_Point", arg2);
+	event_maya_scene_set_origin(65534, 0.0, 0.0, 0.0, 0.0, arg2);
+	event_maya_scene_play_animeclip("btl_burst_cutin_gs", arg2);
+	system[1,47](65534, 2, "AniBtlCutinPose", 0);
+	effect_set_color(65535, arg3, 0.54, 0.45, 0.75, 0, 3);
+
+	chr_reset_dynamic_bone(65534);
+	chr_create_joint_controller(65534, "world");
+	chr_set_joint_pos(65534, "world", 0, arg8 + var0, 0, 0, 0, 2);
+	chr_set_joint_pos(65534, "world", 0, arg7 + var0, 0, 0, arg5, 2);
+	wait(arg5);
+	chr_set_joint_pos(65534, "world", 0, var0 - arg7, 0, 0, arg4 - arg5, 0);
+	wait(arg4 - arg5);
+	chr_set_joint_pos(65534, "world", 0, var0 - arg9, 0, 0, arg6, 1);
+	chr_set_color(65534, 0, 0, 0, arg6 * 0.8, 1);
+	wait(arg6);
+
+	event_maya_scene_detach_chr(65534, arg2);
+	event_maya_scene_detach_camera(arg2);
+	event_maya_scene_set_camera(-1, arg2);
+	event_maya_scene_release(arg2);
+	return;
+}
+
+fn AniBtlCutinPose(arg0: num = 0) {
+	this.DefaultBtlFace();
+	chr_play_animeclip(65534, "btl_burst_cutin", arg0);
+	chr_wait_animeclip(65534);
+	return;
+}
+
+// ------------------------------------------- what the moves of the 2nd Chapter call
+
+// His S-Craft hides everyone else on the map for its first shot, before the game notes who can be
+// seen. The app puts this in place of that, like for Loewe. See chr0118p2.ing.
+fn AniBtlHideForScene(arg0: num, arg1: num) {
+	btlcom.AniBtlHideOthers(0.0);
+	return;
+}
+
+// Two crafts ask who holds a fighter (41), and only carry along those that nobody holds. The 1st
+// Chapter can't tell. Its own crafts carry everyone.
+fn NobodyHolds(arg0: num, arg1: num) {
+	return 65535;
+}
+
+// The 2nd Chapter can wait for one certain clip. The 1st takes no name and waits for whatever is playing,
+// and he would run forever, because that clip starts over and over.
+fn WaitForClip(arg0: num, arg1: num = 0, arg2: str = "") {
+	if arg2 != "" && !chr_is_play_animeclip(arg0, arg2, arg1) {
+		return;
+	}
+	chr_wait_animeclip(arg0, arg1);
+	return;
+}
+
+// The 2nd Chapter asks if he looks like Pom for the moment (55), and has other moves for that.
+fn NotAPom(arg0: num, arg1: num, arg2: num = 0) {
+	return 0;
+}
+
+// The 1st Chapter can't draw after-images.
+fn chr_activate_after_image(arg0: num, arg1: num, arg2: num, arg3: num, arg4: num) {
+	return;
+}
+
+fn chr_deactivate_after_image(arg0: num) {
+	return;
+}
+
+// They count his turns, for when he fights against the party there.
+fn AddCoolBoost() {
+	return;
+}
+
+fn ResetCoolBoost() {
+	return;
+}
+
+// -------------------------------------------------------------------- fishing
+
+fn HoldRod(arg0: num) {
+	begin_async();
+	chr_attach_load_model(65534, 2, "equ0505");
+	end_async();
+	chr_detach_obj(65534, 2);
+	chr_attach_obj(65534, 2, "RightHand_Point", "hold");
+	chr_set_ik_influence(65534, "RightArm", 1.0, arg0);
+	chr_set_ik_influence(65534, "LeftArm", 1.0, arg0);
+	chr_set_arm_ik_target_pos(65534, "RightArm", 0, 0, 0, 0.0, 1);
+	chr_set_arm_ik_target_pos(65534, "LeftArm", 0, 0, 0, 0.0, 1);
+	chr_create_joint_controller(65534, "RightArm_Point");
+	chr_set_joint_rot(65534, "RightArm_Point", 0.0, 0.0, 0.0, 0);
+	return;
+}
+
+fn AniMgFishEndHook() {
+	chr_set_ik_influence(65534, "LeftArm", 0.0, 0.2);
+	chr_reset_arm_ik_target_pos(65534, "LeftArm", 0.0);
+	chr_set_ik_influence(65534, "RightArm", 0.0, 0.2);
+	chr_reset_arm_ik_target_pos(65534, "RightArm", 0.0);
+	chr_delete_joint_controller(65534, "RightArm_Point");
+	return;
+}
+
+fn AniMgFishStart(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
+	HoldRod(Blend(arg0, 0.2));
+	set_end_hook_function("AniMgFishEndHook");
+	chr_play_animeclip(65534, "mg_fish_st", Blend(arg0, 0.2));
+	chr_set_animeclip_speed(65534, Speed(arg1));
+	chr_attach_bind_chr_animeclip(65534, 2, "mg_fish_st");
+	chr_attach_bind_chr_animeclip(65534, 2, "mg_fish");
+	chr_attach_play_animeclip(65534, 2, "mg_fish_st", Blend(arg0, 0.2), 2);
+	chr_attach_set_animeclip_speed(65534, 2, Speed(arg1), 0);
+	system[0,3](65534, 245, "sound.FishingCastSe");
+	chr_wait_animeclip(65534);
+	reset_end_hook_function();
+	tailcall AniMgFish();
+	return;
+}
+
+fn AniMgFish(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
+	HoldRod(Blend(arg0, 0.2));
+	set_end_hook_function("AniMgFishEndHook");
+	chr_play_animeclip(65534, "mg_fish", Blend(arg0, 0.2), 1);
+	chr_set_animeclip_speed(65534, Speed(arg1));
+	chr_attach_bind_chr_animeclip(65534, 2, "mg_fish");
+	chr_attach_play_animeclip(65534, 2, "mg_fish", Blend(arg0, 0.2), 1);
+	chr_attach_set_animeclip_speed(65534, 2, Speed(arg1), 0);
+	chr_wait_animeclip(65534);
+	return;
+}
+
+fn AniMgFishHitting(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
+	HoldRod(Blend(arg0, 0.2));
+	set_end_hook_function("AniMgFishEndHook");
+	chr_play_animeclip(65534, "mg_fish_hitting", Blend(arg0, 0.2), 1);
+	chr_set_animeclip_speed(65534, Speed(arg1));
+	chr_attach_bind_chr_animeclip(65534, 2, "mg_fish_hitting");
+	chr_attach_play_animeclip(65534, 2, "mg_fish_hitting", Blend(arg0, 0.2), 1);
+	chr_attach_set_animeclip_speed(65534, 2, Speed(arg1), 0);
+	chr_wait_animeclip(65534);
+	return;
+}
+
+fn AniMgFishEnd(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
+	HoldRod(Blend(arg0, 0.2));
+	set_end_hook_function("AniMgFishEndHook");
+	chr_play_animeclip(65534, "mg_fish_ed", Blend(arg0, 0.2));
+	chr_set_animeclip_speed(65534, Speed(arg1));
+	chr_attach_bind_chr_animeclip(65534, 2, "mg_fish_ed");
+	chr_attach_play_animeclip(65534, 2, "mg_fish_ed", Blend(arg0, 0.2), 2);
+	chr_attach_set_animeclip_speed(65534, 2, Speed(arg1), 0);
+	system[0,3](65534, 245, "sound.FishingEndSe");
+	chr_wait_animeclip(65534);
+	return;
+}
+
+// 21300 is the fish he holds up. It moves with the same clips.
+fn AniMgFishResult(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
+	HoldRod(0.0);
+	chr_set_ik_influence(65534, "LeftArm", 0.0, 0.0);
+	chr_set_ik_influence(65534, "RightArm", 0.0, 0.0);
+	begin_async();
+	chr_create(21300, "equ0506");
+	end_async();
+	chr_attach_chr(65534, "LeftHand_Point", 21300);
+	chr_attach_bind_chr_animeclip(65534, 2, "mg_fish_result_st");
+	chr_attach_bind_chr_animeclip(65534, 2, "mg_fish_result");
+	chr_load_animeclip(21300, "chrx100_m_mg_fish_result", "mg_fish_result_st");
+	chr_load_animeclip(21300, "chrx100_m_mg_fish_result", "mg_fish_result");
+	set_end_hook_function("AniMgFishResultEndHook");
+
+	chr_play_animeclip(65534, "mg_fish_result_st", Blend(arg0, 0.2), 2);
+	chr_set_animeclip_speed(65534, Speed(arg1));
+	chr_attach_play_animeclip(65534, 2, "mg_fish_result_st", Blend(arg0, 0.2), 1 | 2);
+	chr_attach_set_animeclip_speed(65534, 2, Speed(arg1), 0);
+	chr_play_animeclip(21300, "mg_fish_result_st", Blend(arg0, 0.2), 1 | 2);
+	chr_set_animeclip_speed(21300, Speed(arg1));
+	chr_wait_animeclip(65534);
+
+	chr_play_animeclip(65534, "mg_fish_result", 0.1, 1 | 2);
+	chr_set_animeclip_speed(65534, Speed(arg1));
+	chr_attach_play_animeclip(65534, 2, "mg_fish_result", 0.1, 1 | 2);
+	chr_attach_set_animeclip_speed(65534, 2, Speed(arg1), 0);
+	chr_play_animeclip(21300, "mg_fish_result", 0.1, 1 | 2);
+	chr_set_animeclip_speed(21300, Speed(arg1));
+	chr_wait_animeclip(65534);
+	return;
+}
+
+fn AniMgFishResultEndHook() {
+	chr_detach_chr(65534, 21300);
+	chr_release(21300);
+	return;
+}

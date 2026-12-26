@@ -443,7 +443,7 @@ fn AniLadderDownEnd(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
 
 // "Come at me from anywhere", when the player switches to him.
 fn AniVoiceFieldChange() {
-	common.AniVoiceFieldChange(2615, 2615);
+	common.AniVoiceFieldChange(2600, 2600); // short, like the lines of the others
 	return;
 }
 

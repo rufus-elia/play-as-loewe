@@ -96,7 +96,7 @@ func oldModel(b []byte, shaders map[string]bool) ([]byte, error) {
 		var err error
 		switch {
 		case kind == 0 && shaders != nil:
-			part, err = oldMaterials(part, shaders)
+			part, err = oldMaterials(part, movingMaterials(b), shaders)
 		case kind == 2 && version == 5:
 			part, err = oldBones(part)
 		case kind == 3 && version == 5:
@@ -270,6 +270,9 @@ func shaderNames(a *archive) map[string]bool {
 var passes = []string{"COMPILE_VS", "COMPILE_PS", "COMPILE_VSBUILD_TRANSPARENT", "COMPILE_PSBUILD_TRANSPARENT",
 	"COMPILE_VSBUILD_SHADOW", "COMPILE_PSBUILD_SHADOW"}
 
+// The same without shadows, for a model with bones that move it.
+var movingPasses = []string{"COMPILE_VSBUILD_SKIN", "COMPILE_PS", "COMPILE_VSBUILD_SKINBUILD_TRANSPARENT", "COMPILE_PSBUILD_TRANSPARENT"}
+
 // canDraw says if the game has every shader for a combination of switches. It finds them by a checksum
 // of the switches in the order of their names.
 func canDraw(shader string, switches []option, passes []string, shaders map[string]bool) bool {
@@ -295,9 +298,14 @@ func canDraw(shader string, switches []option, passes []string, shaders map[stri
 // the colours or the pictures: DISSOLVE isn't used by these effects. OUTLINE is a thin dark line,
 // RAYMARCH_SHADOW and CHRLIGHT are finer light, and METAL is a stronger shine.
 //
-// The others are for Walter's S-Craft. Rocks lose the second picture that covers them in places. What
-// had holes cut by its picture (ALPHATEST) becomes see-through there instead. The last ones
+// The others are for S-Crafts. The rocks in Walter's lose the second picture that covers them in places.
+// What had holes cut by its picture (ALPHATEST) becomes see-through there instead. The ones after that
 // are for models whose shape is all an effect uses, so it only matters that the game can load them.
+//
+// The last one is for the giant of fire in Luciola's. It moves, which takes other shaders. It loses the
+// outline and the colours that go over its pictures, and keeps the flames that run over it, their
+// shine and the relief. The flames are grey, so they get a picture of this app in the right colour,
+// and chr5122p.ing gives the giant itself some of the colour back.
 var simpler = [][]option{
 	{},
 	{{"-SWITCH_DISSOLVE", 0}, {"-SWITCH_OUTLINE", 0}, {"-SWITCH_RAYMARCH_SHADOW", 0}, {"-SWITCH_CHRLIGHT", 0}, {"SWITCH_SHADOWRECEIVE", -1}, {"SPECULARMODE", 0}},
@@ -309,9 +317,28 @@ var simpler = [][]option{
 	{{"-SWITCH_DIFFUSEMAP1", 0}, {"TEX1BLENDMODE", 0}},
 	{{"-SWITCH_DIFFUSEMAPCOLOR1", 0}, {"-SWITCH_VERTEXCOLOR1", 0}, {"TEX1BLENDMODE", 0}},
 	{{"-SWITCH_DIFFUSEMAP1", 0}, {"-SWITCH_DIFFUSEMAPCOLOR1", 0}, {"-SWITCH_NOLIGHT", 0}, {"-SWITCH_SHADOWRECEIVE", 0}, {"TEX1BLENDMODE", 0}},
+	{{"-SWITCH_CHRLIGHT", 0}, {"-SWITCH_DIFFUSEMAP2", 0}, {"-SWITCH_DIFFUSEMAPCOLOR0", 0}, {"-SWITCH_DIFFUSEMAPCOLOR1", 0}, {"-SWITCH_DIFFUSEMAPCOLOR2", 0},
+		{"-SWITCH_DUDVENABLE0", 0}, {"-SWITCH_DUDVENABLE1", 0}, {"-SWITCH_DUDVMAP", 0}, {"-SWITCH_EDGEBIAS_TEX0_ALPHA", 0}, {"-SWITCH_OUTLINE", 0}, {"TEX2BLENDMODE", 0}},
+}
+
+// The scythe of Renne only needs another kind of shine. Things people hold have a part of their own for shadows.
+var simplerCloth = [][]option{
+	{},
+	{{"SPECULARMODE", 1}},
+}
+
+// Parts of effects that bones move, such as the wings of the bats in a craft of Renne. The colour that goes
+// over their picture is nearly black, so they get a black picture. The way of the giant of fire comes first.
+var simplerMoving = [][]option{
+	{},
+	simpler[len(simpler)-1],
+	{{"-SWITCH_DIFFUSEMAPCOLOR0", 0}, {"-SWITCH_SHADOWRECEIVE", 0}},
 }
 
 const cutOut = 5 // from this one on, the material becomes see-through, which takes fewer shaders
+
+// recoloured are pictures that such a material can't give a colour to, and what replaces them there.
+var recoloured = map[string]string{"efvi_z301": "ef_luciola_fire"}
 
 // The same for faces and eyes. The 2nd Chapter lights them in its own way, and the 1st can't. Without
 // the switch for that, they are drawn like all the faces in the 1st Chapter.
@@ -326,7 +353,9 @@ var simplerFace = [][]option{
 var newValues = []string{"Switch_Water_Ripple_Source", "noOutputMrt_g", "Switch_Specular_Mask_By_Color0_B", "Switch_Face_Light_Adjust",
 	"Switch_MultiPass_Tgt", "Switch_MultiPass_Src", "multiPassID_g", "multiPassAppearRatio_g", "multiPassAppearNoiseFreq_g"}
 
-func oldMaterials(b []byte, shaders map[string]bool) ([]byte, error) {
+// oldMaterials changes the materials until the 1st Chapter can draw them. moving has those that a part with
+// bones uses.
+func oldMaterials(b []byte, moving map[int]bool, shaders map[string]bool) ([]byte, error) {
 	all, err := readMaterials(b)
 	if err != nil {
 		return nil, err
@@ -341,12 +370,23 @@ next:
 	for i := range all {
 		m, ways := &all[i], simpler
 		face := slices.ContainsFunc(m.switches, func(o option) bool { return o.name == "SWITCH_FACE_LIGHT_ADJUST" })
-		if face {
+		first := 0 // how many ways of its own come before the others
+		switch {
+		case face:
 			ways = simplerFace
+		case m.shader == "monster" && moving[i]:
+			ways, first = append(slices.Clone(simplerMoving), simpler...), len(simplerMoving)
+		case m.shader == "chr_cloth" && !moving[i]:
+			ways, first = append(slices.Clone(simplerCloth), simpler[1:]...), len(simplerCloth)-1
 		}
 		for i, change := range ways {
-			need := passes
-			if i == 0 || i >= cutOut || face {
+			bones, black := m.shader == "monster" && i < first, m.shader == "monster" && first > 0 && i == first-1
+			i = max(0, i-first)
+			need, moves := passes, bones || !face && i == len(simpler)-1
+			switch {
+			case moves:
+				need = movingPasses
+			case i == 0 || i >= cutOut || face:
 				need = passes[:4] // flat shapes don't throw shadows in either game, and people have a part of their own for theirs
 			}
 			s := slices.Clone(m.switches)
@@ -360,7 +400,16 @@ next:
 			slices.SortFunc(s, func(a, b option) int { return strings.Compare(a.name, b.name) })
 			if canDraw(m.shader, s, need, shaders) {
 				m.set(s)
-				if i >= cutOut {
+				if moves {
+					for k, p := range m.pictures {
+						if recoloured[p] != "" {
+							m.pictures[k] = recoloured[p]
+						}
+						if black && p == "chr_white" {
+							m.pictures[k] = "chr_black"
+						}
+					}
+				} else if i >= cutOut {
 					m.seeThrough()
 				}
 				continue next
@@ -403,6 +452,39 @@ func (m *material) seeThrough() {
 	le.PutUint32(b, le.Uint32(b)&^(shadow|cut))
 }
 
+// movingMaterials lists the materials of the parts of a model that have bones, by their number. Every part has
+// a name, its size, how many pieces it is made of, for each its material and two more numbers, and its bones.
+func movingMaterials(b []byte) map[int]bool {
+	out := map[int]bool{}
+	all := reader{b: b, at: 12}
+	for {
+		kind := all.u32()
+		if all.bad || kind == 0xFFFFFFFF {
+			return out
+		}
+		r := reader{b: all.bytes(int(all.u32()))}
+		if kind != 1 {
+			continue
+		}
+		for range r.count() {
+			r.text()
+			part := reader{b: r.bytes(int(r.u32()))}
+			var used []int
+			for range part.count() {
+				used = append(used, int(part.u32()))
+				part.bytes(8)
+			}
+			if part.u32() > 0 && !part.bad {
+				for _, m := range used {
+					out[m] = true
+				}
+			}
+			r.bytes(int(r.u32()))
+		}
+		return out
+	}
+}
+
 // modelPictures lists the pictures that a model is painted with.
 func modelPictures(b []byte) []string {
 	var out []string
@@ -417,4 +499,44 @@ func modelPictures(b []byte) []string {
 		}
 	}
 	return out
+}
+
+// oldFaces makes the picture that has the three faces for the menus. In the 2nd Chapter it is twice as wide,
+// with a wider strip in a corner of its own, and the 1st looks for the small one of the followers next to
+// the first face. Such pictures are made of squares of 4 by 4 pixels, so whole squares can move. If there
+// is a frame, only the face in the round frame comes from b, and the rest from that drawing.
+func oldFaces(b []byte, frame string) ([]byte, error) {
+	const (
+		head = 148 // up to the pixels
+		size = 16  // of a square
+		wide = 64  // squares in a row, here
+	)
+	if len(b) != head+2*wide*wide*size || le.Uint32(b[12:]) != 4*wide || le.Uint32(b[16:]) != 2*4*wide || le.Uint32(b[128:]) != 98 {
+		return nil, errUnknownSequel
+	}
+	var out []byte
+	parts := [][6]int{{112, 104, 112, 104, 144, 152}} // from x, y to x, y, and how much
+	if frame != "" {
+		out = picture(frame)
+		if len(out) != head+wide*wide*size {
+			return nil, errFormat
+		}
+	} else {
+		out = bytes.Clone(b[:head+wide*wide*size])
+		le.PutUint32(out[16:], 4*wide)
+		le.PutUint32(out[20:], wide*wide*size)
+		empty := make([]byte, size)
+		empty[0] = 1 << 6 // the kind of square that has one colour and a see-through value, all 0
+		for i := head; i < len(out); i += size {
+			copy(out[i:], empty)
+		}
+		parts = append(parts, [6]int{0, 0, 0, 0, 136, 132}, [6]int{8, 208, 144, 32, 84, 44})
+	}
+	for _, p := range parts {
+		for y := 0; y < p[5]; y += 4 {
+			from, to := (p[1]+y)/4*2*wide+p[0]/4, (p[3]+y)/4*wide+p[2]/4
+			copy(out[head+to*size:][:p[4]/4*size], b[head+from*size:])
+		}
+	}
+	return out, nil
 }

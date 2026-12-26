@@ -29,6 +29,7 @@ type person struct {
 	texts  map[string]words
 
 	double   string // the stats and script of the double he makes, if he can
+	doubleID uint64
 	pictures [4]string
 
 	sequel *sequelPart // what he gets from the 2nd Chapter
@@ -37,18 +38,15 @@ type person struct {
 	voice  uint32
 }
 
-const (
-	doubleID = 59940 // what the game calls a copy of a party member: the first of the IDs it has for fighters one brings
-	storyID  = 157   // Loewe as the story shows him. See sceneOfLoewe in mod.go
-)
+const storyID = 157 // Loewe as the story shows him. See sceneOfLoewe in mod.go
 
-var people = []*person{&loewe, &richard, &walter}
+var people = []*person{&loewe, &richard, &walter, &luciola, &mueller, &renne}
 
 var loewe = person{
 	key: "loewe", name: "Loewe",
 	id: 117, from: 117, slot: 25,
 	base: "chr0118", body: "chr0118_c11", look: "chr0118_c11", part: "chr0118p", moves: "chr0118p", boss: "chr0118_c11_e00", icon: "c0118_c11",
-	double:   "chr0118p_e01",
+	double: "chr0118p_e01", doubleID: 59940, // the first of the IDs the game has for fighters one brings
 	pictures: [4]string{"sword", "faces", "emblem", "name"},
 	sequel:   &loeweLater,
 
@@ -68,11 +66,11 @@ var loewe = person{
 	sword: 950,
 	crafts: []craft{
 		{id: normalAttack, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
-		{11701, "1002", "AniBtlCraft01", "BEC", 2, "C", 294, 4, 2.5, [][4]uint32{{12, 225}, {86, 100, 3, 2}, {87, 100, 3, 2}}, 160, 125, 40, 0, "", nil},
-		{11702, "1004", "AniBtlCraft03", "BEC", 2, "C", 278, 20, 3.5, [][4]uint32{{12, 200}, {47, 100}, {45, 100, 40}, {94, 100}}, 140, 125, 50, 0, "", nil},
-		{11703, "1005", "AniBtlCraft04", "BEC", 2, "C", 257, 100, 1, [][4]uint32{{47, 100}, {37, 100, 3}, {88, 100, 3, 3}, {89, 100, 3, 3}}, 0, 100, 50, 321, "", nil},
-		{11704, "1003", "AniBtlCraft02", "BSCI", 2, "C", 257, 0, 0, [][4]uint32{{135, 128, 1}}, 0, 100, 80, 0, "", nil},
-		{11705, "1007", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{12, 350}, {35, 100, 3}, {221, 100}}, 200, 150, 100, 0, "", nil},
+		{11701, "1002", "AniBtlCraft01", "BEC", 2, "C", 294, 4, 2.5, [][4]uint32{{12, 225}, {86, 100, 3, 2}, {87, 100, 3, 2}}, 160, 125, 40, 0, "", nil, nil, ""},
+		{11702, "1004", "AniBtlCraft03", "BEC", 2, "C", 278, 20, 3.5, [][4]uint32{{12, 200}, {47, 100}, {45, 100, 40}, {94, 100}}, 140, 125, 50, 0, "", nil, nil, ""},
+		{11703, "1005", "AniBtlCraft04", "BEC", 2, "C", 257, 100, 1, [][4]uint32{{47, 100}, {37, 100, 3}, {88, 100, 3, 3}, {89, 100, 3, 3}}, 0, 100, 50, 321, "", nil, nil, ""},
+		{11704, "1003", "AniBtlCraft02", "BSCI", 2, "C", 257, 0, 0, [][4]uint32{{135, 128, 1}}, 0, 100, 80, 0, "", nil, nil, ""},
+		{11705, "1007", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{12, 350}, {35, 100, 3}, {221, 100}}, 200, 150, 100, 0, "", nil, nil, ""},
 		{id: 11706, boss: "1013", move: "AniBtlChain1", flags: "BEC", kind: 2, view: "C", target: 294, reach: 15, size: 5,
 			effects: [][4]uint32{{15, 150}, {88, 100, 3, 2}, {89, 100, 3, 2}, {90, 100, 3, 2}}, stun: 110, delay: 125, cost: 60,
 			later: "Regulus Raid", again: [][4]uint32{{12, 150}, {86, 100, 3, 2}, {87, 100, 3, 2}}},
@@ -146,10 +144,10 @@ var richard = person{
 	sword: 951,
 	crafts: []craft{
 		{id: normalAttack, reach: 5, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
-		{10801, "1001", "AniBtlCraft01", "BEC", 2, "C", 294, 4, 3, [][4]uint32{{12, 175}, {47, 100}}, 120, 110, 30, 0, "", nil},
-		{10802, "1002", "AniBtlCraft02", "BEC", 2, "C", 257, 4, 1, [][4]uint32{{12, 225}, {93, 100, 4, 2}}, 160, 120, 50, 0, "", nil},
-		{10803, "1003", "AniBtlCraft03", "BEC", 2, "C", 294, 4, 2, [][4]uint32{{12, 250}, {45, 100, 50}}, 160, 125, 60, 0, "", nil},
-		{10804, "1004", "AniBtlSCraft00", "BECI", 3, "CM", 257, 100, 1, [][4]uint32{{12, 450}}, 200, 150, 100, 0, "", nil},
+		{10801, "1001", "AniBtlCraft01", "BEC", 2, "C", 294, 4, 3, [][4]uint32{{12, 175}, {47, 100}}, 120, 110, 30, 0, "", nil, nil, ""},
+		{10802, "1002", "AniBtlCraft02", "BEC", 2, "C", 257, 4, 1, [][4]uint32{{12, 225}, {93, 100, 4, 2}}, 160, 120, 50, 0, "", nil, nil, ""},
+		{10803, "1003", "AniBtlCraft03", "BEC", 2, "C", 294, 4, 2, [][4]uint32{{12, 250}, {45, 100, 50}}, 160, 125, 60, 0, "", nil, nil, ""},
+		{10804, "1004", "AniBtlSCraft00", "BECI", 3, "CM", 257, 100, 1, [][4]uint32{{12, 450}}, 200, 150, 100, 0, "", nil, nil, ""},
 	},
 	texts: map[string]words{
 		"": {"リシャール", "光輪の太刀", "リシャールだけが扱える、抜刀術のための太刀。", []string{
@@ -206,11 +204,11 @@ var walter = person{
 	sword: 952,
 	crafts: []craft{
 		{id: normalAttack, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
-		{12001, "1001", "AniBtlCraft01", "BEC", 2, "C", 257, 8, 1, [][4]uint32{{12, 225}, {45, 100, 50}}, 180, 120, 40, 0, "Infinity Combo", nil},
-		{12002, "1002", "AniBtlCraft02", "BEC", 2, "C", 278, 20, 3, [][4]uint32{{15, 175}, {37, 100, 3}, {86, 100, 3, 2}}, 130, 125, 50, 0, "Laser Bullet", nil},
-		{12003, "1003", "AniBtlCraft03", "BEC", 2, "C", 278, 20, 2, [][4]uint32{{15, 200}, {47, 100}, {87, 100, 3, 2}}, 130, 125, 50, 0, "Sonic Shot", nil},
-		{12004, "1004", "AniBtlCraft04", "BEC", 2, "C", 257, 8, 1, [][4]uint32{{12, 300}, {94, 100}}, 250, 130, 70, 0, "Zero Impact", nil},
-		{12005, "1007", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{12, 400}, {221, 100}}, 250, 150, 100, 0, "Ultimate Blow", nil},
+		{12001, "1001", "AniBtlCraft01", "BEC", 2, "C", 257, 8, 1, [][4]uint32{{12, 225}, {45, 100, 50}}, 180, 120, 40, 0, "Infinity Combo", nil, nil, ""},
+		{12002, "1002", "AniBtlCraft02", "BEC", 2, "C", 278, 20, 3, [][4]uint32{{15, 175}, {37, 100, 3}, {86, 100, 3, 2}}, 130, 125, 50, 0, "Laser Bullet", nil, nil, ""},
+		{12003, "1003", "AniBtlCraft03", "BEC", 2, "C", 278, 20, 2, [][4]uint32{{15, 200}, {47, 100}, {87, 100, 3, 2}}, 130, 125, 50, 0, "Sonic Shot", nil, nil, ""},
+		{12004, "1004", "AniBtlCraft04", "BEC", 2, "C", 257, 8, 1, [][4]uint32{{12, 300}, {94, 100}}, 250, 130, 70, 0, "Zero Impact", nil, nil, ""},
+		{12005, "1007", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{12, 400}, {221, 100}}, 250, 150, 100, 0, "Ultimate Blow", nil, nil, ""},
 	},
 	texts: map[string]words{
 		"": {"ヴァルター", "餓狼の拳", "ヴァルターだけが使いこなせる、鋼を仕込んだ革手袋。", []string{
@@ -246,6 +244,198 @@ var walter = person{
 	},
 }
 
+// Luciola is only in the 2nd Chapter too, and has the same stand-in as Walter.
+//
+// Her copy is made in the same way as Loewe's double. The game gives a copy the first free ID, and that
+// decides which picture it has. MakeCopy in chr5122p.ing keeps the first one free for Loewe's.
+var luciola = person{
+	key: "luciola", name: "Luciola",
+	id: 160, from: 108, slot: 28,
+	base: "chr0108", body: "chr0108", look: "chr0108", part: "chr5122p", moves: "chr0108p", boss: "chr0108_e00", icon: "c0108",
+	double: "chr5122p_e01", doubleID: 59941,
+	pictures: [4]string{"fan", "fan_faces", "fan_emblem", "fan_name"},
+	sequel:   &luciolaLater, guest: true,
+
+	// The fastest and the best with arts, but she can't take much.
+	stats: []growth{
+		{0xE4, 205, 90},   // HP
+		{0xF8, 34, 5.9},   // STR
+		{0x100, 12, 4.4},  // DEF
+		{0x108, 36, 6.1},  // ATS
+		{0x110, 18, 5.2},  // ADF
+		{0x118, 25, 0.72}, // SPD
+		{0x120, 18, 0.56}, // ACC
+		{0x128, 20, 0.6},  // EVA
+	},
+	ep: 75,
+
+	sword: 953,
+	crafts: []craft{
+		{id: normalAttack, reach: 8, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
+		{12201, "1001", "AniBtlCraft01", "BSCI", 2, "C", 257, 0, 0, [][4]uint32{{135, 128, 1}}, 0, 100, 80, 0, "Shadow Replication", nil, nil, ""},
+		{12202, "1002", "AniBtlCraft02", "BEC", 2, "C", 278, 20, 3, [][4]uint32{{15, 200}, {35, 100, 3}}, 130, 125, 50, 0, "Firestorm", nil, nil, ""},
+		{12203, "1003", "AniBtlCraft03", "BEC", 2, "C", 294, 15, 4, [][4]uint32{{15, 225}, {47, 100}}, 140, 125, 60, 0, "Tempest Dance", nil, nil, ""},
+		{12204, "1004", "AniBtlCraft04", "BEC", 2, "C", 166, 100, 100, [][4]uint32{{34, 50, 2}, {39, 50, 2}, {93, 100, 3, 1}}, 0, 125, 70, 321, "Dreaming Bell Toll", nil, nil, ""},
+		{12205, "1007", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{15, 375}, {35, 100, 3}, {34, 100, 3}, {221, 100}}, 200, 150, 100, 0, "Hellfire", nil, nil, ""},
+	},
+	texts: map[string]words{
+		"": {"ルシオラ", "蛍火の双扇", "ルシオラだけが使いこなせる、一対の紅い扇。", []string{
+			"共に戦う影の分身を作り出す。",
+			"舞い上がる炎で、直線上の敵を焼き払う。",
+			"花びら舞う烈風で敵を切り裂き、アーツを妨げる。",
+			"鈴の音で全ての敵を眠りと混乱に誘い、全能力を下げる。",
+			"自らの姿をした炎の巨人を呼び出し、周囲の敵を焼き尽くす。"}},
+		"_en": {"Luciola", "Firefly Fans", "A pair of crimson fans. Only Luciola can use them.", []string{
+			"Create a shadow of herself that fights at her side.",
+			"Send a wave of flames through a line of foes. Burns them.",
+			"Cut through foes with a storm of petals and break their arts.",
+			"Ring a bell that lulls or bewilders all foes. Lowers all stats.",
+			"Call a giant of fire in her own image that burns nearby foes."}},
+		"_de": {"Luciola", "Leuchtkäferfächer", "Ein Paar purpurroter Fächer. Nur Luciola kann sie führen.", []string{
+			"Erschafft einen Schatten ihrer selbst, der an ihrer Seite kämpft.",
+			"Schickt eine Flammenwelle durch eine Reihe von Feinden. Verbrennt sie.",
+			"Zerschneidet Feinde mit einem Blütensturm und unterbricht ihre Künste.",
+			"Eine Glocke, die alle Feinde einschläfert oder verwirrt. Senkt alle Werte.",
+			"Ruft eine Riesin aus Feuer, ihr Ebenbild, die nahe Feinde verbrennt."}},
+		"_es": {"Luciola", "Abanicos de luciérnaga", "Un par de abanicos carmesí. Solo Luciola puede usarlos.", []string{
+			"Crea una sombra de sí misma que lucha a su lado.",
+			"Lanza una ola de llamas contra una fila de enemigos y los quema.",
+			"Corta a los enemigos con una tormenta de pétalos e interrumpe sus artes.",
+			"Una campana que duerme o confunde a todos. Baja todos los atributos.",
+			"Invoca a una gigante de fuego, su propia imagen, que abrasa a los enemigos."}},
+		"_fr": {"Luciola", "Éventails luciole", "Une paire d'éventails pourpres. Seule Luciola peut les manier.", []string{
+			"Crée une ombre d'elle-même qui combat à ses côtés.",
+			"Projette une vague de flammes sur une ligne d'ennemis et les brûle.",
+			"Lacère les ennemis d'une tempête de pétales et interrompt leurs arts.",
+			"Une cloche qui endort ou trouble tous les ennemis. Baisse tous les attributs.",
+			"Invoque une géante de feu à son image qui brûle les ennemis proches."}},
+	},
+}
+
+// Mueller is in the 1st Chapter, but only in its story and without any moves. Like the others, he comes from
+// the 2nd Chapter, where he is in the party, and has the numbers of his crafts from there. He has an ID (112),
+// but story scenes use it, so he joins as another one. He has the same stand-in as Walter.
+var mueller = person{
+	key: "mueller", name: "Mueller",
+	id: 161, from: 108, slot: 29,
+	base: "chr0108", body: "chr0108", look: "chr0108", part: "chr0112p", moves: "chr0108p", boss: "chr0108_e00", icon: "c0108",
+	sequel: &muellerLater, guest: true,
+
+	// The one who takes the most, and not good with arts.
+	stats: []growth{
+		{0xE4, 250, 106},  // HP
+		{0xF8, 39, 6.5},   // STR
+		{0x100, 17, 5.4},  // DEF
+		{0x108, 25, 4.6},  // ATS
+		{0x110, 15, 4.7},  // ADF
+		{0x118, 21, 0.65}, // SPD
+		{0x120, 18, 0.55}, // ACC
+		{0x128, 16, 0.52}, // EVA
+	},
+	ep: 50,
+
+	sword: 954,
+	crafts: []craft{
+		{id: normalAttack, reach: 5, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
+		{id: 12301, boss: "1001", move: "AniBtlCraft01", flags: "BEC", kind: 2, view: "C", target: 294, reach: 4, size: 3,
+			effects: [][4]uint32{{12, 150}}, stun: 120, delay: 125, cost: 50, later: "Hound Gale", self: [][4]uint32{{80, 100, 0, 2}, {81, 100, 0, 2}}},
+		{id: 12302, boss: "1002", move: "AniBtlCraft02", flags: "BEC", kind: 2, view: "C", target: 294, reach: 4, size: 1.5,
+			effects: [][4]uint32{{12, 200}, {45, 100, 40}}, stun: 120, delay: 125, cost: 50, later: "Blade Dancer", self: [][4]uint32{{83, 100, 0, 2}, {84, 100, 0, 2}}},
+		{id: 12303, boss: "1003", move: "AniBtlCraft03", flags: "BEC", kind: 2, view: "C", target: 293, reach: 8, size: 6,
+			effects: [][4]uint32{{12, 150}, {47, 100}, {37, 80, 0, 1}}, stun: 120, delay: 125, cost: 50, later: "Mirage Edge"},
+		{id: 12304, boss: "1004", move: "AniBtlCraft04B", flags: "BEC", kind: 2, view: "C", target: 257, reach: 8, size: 1,
+			effects: [][4]uint32{{12, 275}, {36, 80, 0, 1}, {212, 30}}, stun: 180, delay: 130, cost: 60, later: "Ragna Bind", named: "AniBtlCraft04"},
+		{id: 12305, boss: "1005", move: "AniBtlSCraft00", flags: "BECI", kind: 3, view: "CM", target: 294, reach: 100, size: 8,
+			effects: [][4]uint32{{12, 375}, {47, 100}, {94, 100}, {221, 100}}, stun: 200, delay: 150, cost: 100, later: "Righteous Witness"},
+	},
+	texts: map[string]words{
+		"": {"ミュラー", "帝国の大剣", "ミュラーだけが扱える、飾り気のない重い大剣。", []string{
+			"三連の斬撃で敵を薙ぎ、自らのＳＴＲとＤＥＦを上げる。",
+			"影を残すほどの連撃で敵を遅らせ、自らのＡＤＦとＳＰＤを上げる。",
+			"短剣を放ち、周囲の敵の動きを妨げてアーツを封じる。",
+			"雷で縛った敵を一刀で断ち、ＣＰを奪う。",
+			"全てを込めた大剣の一撃で、周囲の敵を叩き伏せる。"}},
+		"_en": {"Mueller", "Imperial Greatsword", "A plain and heavy sword. Only Mueller can wield it.", []string{
+			"Three wide slashes. Raises Mueller's own STR and DEF.",
+			"Strike so fast that shadows stay behind. Raises own ADF and SPD.",
+			"Throw a dagger that breaks and seals the arts of nearby foes.",
+			"Bind an enemy with lightning, cut through it and take its CP.",
+			"Bring the sword down with all his might on the foes around it."}},
+		"_de": {"Mueller", "Kaiserliches Großschwert", "Ein schlichtes, schweres Schwert. Nur Mueller kann es führen.", []string{
+			"Drei weite Hiebe. Erhöht Muellers eigene STR und DEF.",
+			"Schlägt so schnell zu, dass Schatten zurückbleiben. Erhöht eigene ADF und SPD.",
+			"Wirft einen Dolch, der die Künste naher Feinde unterbricht und versiegelt.",
+			"Fesselt einen Feind mit Blitzen, zerschneidet ihn und raubt seine CP.",
+			"Lässt das Schwert mit aller Kraft auf die Feinde ringsum niederfahren."}},
+		"_es": {"Mueller", "Mandoble imperial", "Una espada sencilla y pesada. Solo Mueller puede blandirla.", []string{
+			"Tres tajos amplios. Aumenta STR y DEF de Mueller.",
+			"Ataca tan rápido que deja sombras tras de sí. Aumenta ADF y SPD propias.",
+			"Lanza una daga que interrumpe y sella las artes de los enemigos cercanos.",
+			"Ata a un enemigo con rayos, lo parte de un tajo y le roba CP.",
+			"Descarga la espada con todas sus fuerzas sobre los enemigos cercanos."}},
+		"_fr": {"Mueller", "Espadon impérial", "Une épée simple et lourde. Seul Mueller peut la manier.", []string{
+			"Trois larges coups. Augmente STR et DEF de Mueller.",
+			"Frappe si vite que des ombres restent derrière lui. Augmente ses ADF et SPD.",
+			"Lance une dague qui interrompt et scelle les arts des ennemis proches.",
+			"Lie un ennemi par la foudre, le tranche et lui prend des CP.",
+			"Abat son épée de toutes ses forces sur les ennemis alentour."}},
+	},
+}
+
+// Renne is only in the 2nd Chapter, with the same stand-in as Walter. There she only fights against the
+// party, with two crafts and an S-Craft. Misfortune, which one of them causes, doesn't exist in the 1st
+// Chapter, so it lowers SPD instead.
+var renne = person{
+	key: "renne", name: "Renne",
+	id: 162, from: 108, slot: 30,
+	base: "chr0108", body: "chr0108", look: "chr0108", part: "chr5121p", moves: "chr0108p", boss: "chr0108_e00", icon: "c0108",
+	pictures: [4]string{"scythe", "", "", "scythe_name"},
+	sequel:   &renneLater, guest: true,
+
+	// Quick, hard to hit and good with arts, but with little to take a hit with.
+	stats: []growth{
+		{0xE4, 200, 88},   // HP
+		{0xF8, 36, 6.2},   // STR
+		{0x100, 12, 4.4},  // DEF
+		{0x108, 35, 6},    // ATS
+		{0x110, 17, 5.1},  // ADF
+		{0x118, 25, 0.71}, // SPD
+		{0x120, 19, 0.57}, // ACC
+		{0x128, 21, 0.62}, // EVA
+	},
+	ep: 70,
+
+	sword: 955,
+	crafts: []craft{
+		{id: normalAttack, reach: 4, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
+		{12401, "1001", "AniBtlCraft01", "BEC", 2, "C", 294, 15, 6, [][4]uint32{{15, 200}, {94, 100}, {41, 20}}, 130, 125, 60, 0, "Blood Circle", nil, nil, ""},
+		{12402, "1002", "AniBtlCraft02", "BEC", 2, "C", 278, 15, 3.5, [][4]uint32{{12, 225}, {41, 20}, {90, 100, 3, 2}}, 140, 125, 50, 0, "Calamity Throw", nil, nil, ""},
+		{12403, "1003", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{15, 375}, {41, 50}, {45, 100, 50}, {221, 100}}, 200, 150, 100, 0, "Rennede", nil, nil, ""},
+	},
+	texts: map[string]words{
+		"": {"レン", "天使の大鎌", "レンだけが軽々と振り回せる、身の丈を超える大鎌。", []string{
+			"大鎌を手に舞い、周囲の敵を刈り取って強化を打ち消す。",
+			"大鎌を投げ放ち、直線上の敵を切り裂いてＳＰＤを下げる。",
+			"周囲の敵を死のお茶会に招き、大鎌の一振りで締めくくる。"}},
+		"_en": {"Renne", "Angel's Scythe", "Far taller than she is. Only Renne can swing it with ease.", []string{
+			"Dance through the foes around her. Removes their buffs.",
+			"Throw the scythe through a line of foes. Lowers their SPD.",
+			"Play with all nearby foes, and end it with a single swing."}},
+		"_de": {"Renne", "Engelssense", "Viel größer als sie selbst. Nur Renne schwingt sie mühelos.", []string{
+			"Tanzt durch die Feinde ringsum. Hebt ihre Stärkungen auf.",
+			"Wirft die Sense durch eine Reihe von Feinden. Senkt deren SPD.",
+			"Spielt mit allen nahen Feinden und beendet es mit einem Schwung."}},
+		"_es": {"Renne", "Guadaña del ángel", "Mucho más alta que ella. Solo Renne la blande con soltura.", []string{
+			"Baila entre los enemigos cercanos y elimina sus mejoras.",
+			"Lanza la guadaña contra una fila de enemigos. Baja su SPD.",
+			"Juega con los enemigos cercanos y termina con un solo tajo."}},
+		"_fr": {"Renne", "Faux de l'ange", "Bien plus grande qu'elle. Seule Renne la manie avec aisance.", []string{
+			"Danse parmi les ennemis alentour et dissipe leurs renforts.",
+			"Lance la faux sur une ligne d'ennemis. Baisse leur SPD.",
+			"Joue avec les ennemis proches et conclut d'un seul coup."}},
+	},
+}
+
 // fromSequel returns him as he is in the 2nd Chapter.
 func (p *person) fromSequel() *person {
 	q := *p
@@ -253,17 +443,15 @@ func (p *person) fromSequel() *person {
 	case &loewe:
 		q.look, q.more = "chr0118", "chr0118p2"
 	case &walter:
-		q.look, q.more, q.face, q.voice = "chr0120", "chr0120p", "chr0120_face", 59055
+		q.look, q.more, q.face, q.voice, q.icon = "chr0120", "chr0120p", "chr0120_face", 59055, "c0120"
+	case &luciola:
+		q.look, q.more, q.face, q.voice, q.icon = "chr5122", "chr5122p", "chr5122_face", 59057, "c5122"
+	case &mueller:
+		q.look, q.more, q.face, q.voice, q.icon = "chr0161", "chr0112p", "chr0112_face", 59060, "c0112"
+	case &renne:
+		q.look, q.more, q.face, q.voice, q.icon = "chr5121", "chr5121p", "chr5121_face", 59056, "c5121"
 	}
 	return &q
-}
-
-// shows is what his pictures are called.
-func (p *person) shows() string {
-	if p.guest && p.more != "" {
-		return "c0120"
-	}
-	return p.icon
 }
 
 // known finds someone by what the settings call him, or returns nil.

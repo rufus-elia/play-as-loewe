@@ -118,6 +118,32 @@ func (part *sequelPart) who() string {
 var testFace = writeMaterials([]material{{name: "face", shader: "chr_skin", kind: "x", pictures: []string{"ef_known", "ef_snow"}, picture: [][]byte{make([]byte, 20), make([]byte, 20)},
 	values: []value{{"Switch_Face_Light_Adjust", 0, []byte{1, 0, 0, 0}}, {"Shine_g", 2, make([]byte, 8)}}, switches: []option{{"SWITCH_FACE_LIGHT_ADJUST", -1}, {"SWITCH_TOONMAP", -1}}, rest: make([]byte, 28)}})
 
+var guests = []*person{&walter, &luciola, &mueller, &renne}
+
+// testFaces is a picture with the faces of someone in the 2nd Chapter: every square of 4 by 4 pixels has its number.
+func testFaces() []byte {
+	b := make([]byte, 148, 148+2*64*64*16)
+	copy(b, "DDS ")
+	le.PutUint32(b[12:], 256)
+	le.PutUint32(b[16:], 512)
+	le.PutUint32(b[128:], 98)
+	for i := range 2 * 64 * 64 {
+		b = append(le.AppendUint32(b, uint32(i)), make([]byte, 12)...)
+	}
+	return b
+}
+
+// stored is a file packed the way the 2nd Chapter does it, but without making it smaller.
+func stored(b []byte) []byte {
+	out := []byte{4, 0x22, 0x4D, 0x18, 0x60, 0x70, 0}
+	for len(b) > 0 {
+		n := min(len(b), 1<<16)
+		out = append(le.AppendUint32(out, uint32(n)|1<<31), b[:n]...)
+		b = b[n:]
+	}
+	return append(out, 0, 0, 0, 0)
+}
+
 // testSequel writes the 2nd Chapter next to pac, the 1st one, and returns its archives.
 func testSequel(t *testing.T, pac string) string {
 	dir := filepath.Join(pac, "..", "..", "..", sequelFolder, "pac", "steam")
@@ -142,7 +168,7 @@ func testSequel(t *testing.T, pac string) string {
 		}
 		files[archive][name] = b
 	}
-	parts := []*sequelPart{&loeweLater, &walterLater}
+	parts := []*sequelPart{&loeweLater, &walterLater, &luciolaLater, &muellerLater, &renneLater}
 	for _, p := range parts {
 		for _, c := range p.clips {
 			add("asset_common_model", "asset/common/model/"+p.clip+c+".mdl", testModel(5, part{2, testBones(5)}, part{3, testMoves(5)}))
@@ -151,12 +177,25 @@ func testSequel(t *testing.T, pac string) string {
 			add("vfx", "vfx/battle/"+e+".vfx", []byte("JSON\x05ef_ice\x00\x07ef_known\x00\x07ef_snow\x00"))
 		}
 	}
-	for _, m := range walterLater.models {
-		add("asset_common_model", "asset/common/model/"+m+".mdl", testModel(4, part{2, testBones(4)}))
+	for _, p := range guests {
+		for _, m := range p.sequel.models {
+			add("asset_common_model", "asset/common/model/"+m+".mdl", testModel(4, part{2, testBones(4)}))
+		}
+		add("asset_common_model", "asset/common/model/"+p.sequel.models[0]+".mdl", testModel(5, part{0, testFace}, part{2, testBones(5)}, part{4, []byte(p.name)}))
+		for _, m := range p.sequel.settings {
+			add("asset_common_model_info", "asset/common/model_info/"+m+".mi", []byte("JSON "+p.name))
+		}
+		for _, n := range p.sequel.pictures {
+			add("image", "asset/dx11/image/"+n+".dds", packLZ4())
+		}
+		for _, n := range p.sequel.portraits {
+			b := packLZ4()
+			if strings.HasPrefix(n, "fc_") {
+				b = stored(testFaces())
+			}
+			add("image", "asset/dx11/image/"+n+".dds", b)
+		}
 	}
-	add("asset_common_model", "asset/common/model/chr0120.mdl", testModel(5, part{0, testFace}, part{2, testBones(5)}, part{4, []byte("Walter")}))
-	add("asset_common_model_info", "asset/common/model_info/chr0120.mi", []byte("JSON Walter"))
-	add("image", "asset/dx11/image/at_c0120.dds", packLZ4())
 	add("asset_common_model", "asset/common/model/ef_ice.mdl", testModel(5, part{0, testMaterial(testSwitches, testValues...)}, part{2, testBones(5)}, part{4, []byte("shape")}))
 	add("asset_common_model", "asset/common/model/ef_known.mdl", []byte("new"))
 	add("asset_common_model_info", "asset/common/model_info/ef_ice.mi", []byte("JSON info"))
@@ -165,11 +204,14 @@ func testSequel(t *testing.T, pac string) string {
 	for _, n := range loeweLater.moves {
 		none[n] = 1
 	}
-	his, need := map[string]int{}, called(t, own("chr0120p"))["this"]
-	for _, n := range walterLater.moves {
-		his[n] = need[n] // what this app's part gives them
+	theirs := func(p *person) map[string]int {
+		out, need := map[string]int{}, called(t, own(p.part))["this"]
+		for _, n := range p.sequel.moves {
+			out[n] = need[n] // what this app's part gives them
+		}
+		return out
 	}
-	said := slices.Concat(loeweLater.voices, walterLater.voices)
+	said := slices.Concat(loeweLater.voices, walterLater.voices, luciolaLater.voices, muellerLater.voices, renneLater.voices)
 	for _, l := range languages {
 		if l != "_en" && l != "_de" {
 			continue
@@ -192,9 +234,11 @@ func testSequel(t *testing.T, pac string) string {
 			f["table"+l+"/t_voice.tbl"] = makeTable(block{"VoiceTableData", 40, [][]byte{row(40, map[int]uint32{0: 1})}})
 		})
 		add("script"+l, "script"+l+"/ani/chr0118.dat", testScript(none))
-		add("script"+l, "script"+l+"/ani/sound_ani.dat", testScript(map[string]int{loeweLater.sounds[0]: 1, walterLater.sounds[0]: 1}))
-		add("script"+l, "script"+l+"/ani/chr0120.dat", testScript(his))
-		for fight, file := range map[string]string{loeweLater.fight: "boss_later", walterLater.fight: "boss_walter"} {
+		add("script"+l, "script"+l+"/ani/sound_ani.dat", testScript(map[string]int{loeweLater.sounds[0]: 1, walterLater.sounds[0]: 1, luciolaLater.sounds[0]: 1, muellerLater.sounds[0]: 1, renneLater.sounds[0]: 1}))
+		for _, p := range guests {
+			add("script"+l, "script"+l+"/"+p.sequel.script, testScript(theirs(p)))
+		}
+		for fight, file := range map[string]string{loeweLater.fight: "boss_later", walterLater.fight: "boss_walter", luciolaLater.fight: "boss_luciola", muellerLater.fight: "boss_mueller", renneLater.fight: "boss_renne"} {
 			b, err := os.ReadFile("testdata/" + file + ".dat")
 			if err != nil {
 				t.Fatal(err)
@@ -253,7 +297,7 @@ func TestSequel(t *testing.T) {
 		if m, ok, err := readMark(path); !ok || err != nil || !m.Sequel || !slices.Equal(m.People, wanted) {
 			t.Error(m, ok, err)
 		}
-		if n := 2*(8+2+3+4) + 8 + 1 + len(loeweLater.clips) + len(loeweLater.effects) + 1 + 1 + 1 + 2*len(loeweLater.voices); len(a.files) != n {
+		if n := 2*(8+2+3+4+3+4) + 8 + 1 + len(loeweLater.clips) + len(loeweLater.effects) + 1 + 1 + 1 + 2*len(loeweLater.voices); len(a.files) != n {
 			t.Error(len(a.files), "files, not", n)
 		}
 		for _, l := range []string{"_en", "_de"} {
@@ -352,7 +396,7 @@ func TestSequelRefuses(t *testing.T) {
 func TestSequelSwitch(t *testing.T) {
 	a, pac, _ := testApp(t)
 	t.Setenv("PLAYASLOEWE_SEQUEL", "")
-	a.cfg.Away = []string{"walter"} // he needs that game too
+	a.cfg.Away = []string{"walter", "luciola", "mueller", "renne"} // they need that game too
 	if s := a.state(); s.Sequel != (sequelInfo{}) || !errors.Is(a.setSequel(true), errNoSequel) || a.cfg.Sequel {
 		t.Error("switched to something that isn't there")
 	}
@@ -404,7 +448,7 @@ func TestSequelSwitch(t *testing.T) {
 	if a.install() == nil || a.setWho([]string{"loewe"}) == nil || a.setCrafts(edits{"11701": {"power": 1}}) == nil {
 		t.Error("changed it without the 2nd Chapter")
 	}
-	if b, _ := os.ReadFile(file); !bytes.Equal(b, later) || len(a.cfg.Away) != 1 || len(a.cfg.Crafts) != 0 {
+	if b, _ := os.ReadFile(file); !bytes.Equal(b, later) || len(a.cfg.Away) != 4 || len(a.cfg.Crafts) != 0 {
 		t.Error("half a change")
 	}
 	if err := a.setSequel(false); err != nil || a.state().Problem != "" {
@@ -689,17 +733,282 @@ func TestWalterJoins(t *testing.T) {
 	}
 }
 
+// Luciola comes from there too, with her copy, and with a giant whose flames the app has to draw itself.
+func TestLuciola(t *testing.T) {
+	giant := func(pictures ...string) []byte {
+		m := material{name: "body", shader: "fdk_new", kind: "x", pictures: pictures, values: testValues[2:], switches: []option{{"SWITCH_NEW", -1}}, rest: make([]byte, 28)}
+		for range pictures {
+			m.picture = append(m.picture, make([]byte, 20))
+		}
+		return testModel(5, part{0, writeMaterials([]material{m})}, part{2, testBones(5)})
+	}
+	pac := testGame(t)
+	dir := testSequel(t, pac)
+	wanted := []string{"loewe", "walter", "luciola"}
+	b, err := buildMod(pac, wanted, nil, dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "mod.pac")
+	put(t, path, b)
+	a, err := openArchive(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	for _, l := range []string{"_en", "_de"} {
+		checkBuilt(t, a, "table"+l+"/", "script"+l+"/", wanted, false)
+		b, _ := a.read("table" + l + "/t_btl_voice.tbl")
+		tb, _ := openTable(b)
+		rows, err := tb.rows("BTLVoiceTable", 88)
+		if err != nil || len(rows) != 5+4+4 {
+			t.Error("what they say in a fight", len(rows), err)
+		}
+		for i, line := range []uint32{12141, 12138, 12157, 12159} {
+			if r := rows[9+i]; le.Uint32(r) != 59057 || le.Uint32(tb.b[le.Uint32(r[48:]):]) != line {
+				t.Error("what she says in a fight", i, le.Uint32(r), le.Uint32(tb.b[le.Uint32(r[48:]):]))
+			}
+		}
+		hers, err := a.script("script" + l + "/ani/chr5122p.dat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []string{"MakeCopy", "FaceAndLetGo", "AniBtlReinit", "AniBtlShadowPlace", "AniBtlSCraft00", "AniBtlCraft04"} {
+			if hers.find(n) < 0 {
+				t.Error("no", n)
+			}
+		}
+		if s, err := a.script("script" + l + "/ai/ai_chr5122p.dat"); err != nil || s.find("SummonTable") < 0 {
+			t.Error("no copy", err)
+		}
+		copied, err := a.script("script" + l + "/ai/ai_chr5122p_e01.dat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c, err := crafts(copied); err != nil || len(c) != 2 || c["1002 AniBtlCraft02"] != "Firestorm"+"script"+l+"/" || c["1003 AniBtlCraft03"] != "Tempest Dance"+"script"+l+"/" {
+			t.Error("crafts of her copy", c, err)
+		}
+	}
+	for _, n := range []string{"st_c5122", "fc_c5122", "avfc5122", "sn_c5122", "at_c5122", "ef_luciola_fire", "st_c0120"} {
+		if b, err := a.read("asset/dx11/image/" + n + ".dds"); err != nil || !bytes.HasPrefix(b, []byte("DDS ")) {
+			t.Error(n, err)
+		}
+	}
+	// Without her, there is only someone in her place.
+	b, _ = buildMod(pac, []string{"walter"}, nil, dir, false)
+	put(t, path+"2", b)
+	if a, err = openArchive(path + "2"); err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	for n := range a.files {
+		if strings.Contains(n, "luciola") || strings.Contains(n, "5122") && !strings.Contains(n, "chr5122p") {
+			t.Error(n)
+		}
+	}
+	// A giant that is drawn in another way stops the app.
+	change(t, dir, "asset_common_model.pac", func(f map[string][]byte) { f["asset/common/model/chr5122_c99.mdl"] = giant("ef_known") })
+	if _, err := buildMod(pac, []string{"luciola"}, nil, dir, false); !errors.Is(err, errUnknownSequel) {
+		t.Error("did not notice", err)
+	}
+}
+
+// Mueller has a model and animations with names that the 1st Chapter uses for others, pictures from there, and
+// crafts that do something to himself. Renne has some of her pictures from there.
+func TestMuellerAndRenne(t *testing.T) {
+	pac := testGame(t)
+	dir := testSequel(t, pac)
+	taken := map[string][]byte{"asset/common/model/ef_known.mdl": []byte("old"), "asset/common/model/chr0112.mdl": []byte("someone else")}
+	for _, c := range muellerLater.clips {
+		taken["asset/common/model/chr0112_m_"+c+".mdl"] = []byte("someone else")
+	}
+	put(t, filepath.Join(pac, "asset_common_model.pac"), packArchive(taken))
+	wanted := []string{"mueller", "renne"}
+	b, err := buildMod(pac, wanted, nil, dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "mod.pac")
+	put(t, path, b)
+	a, err := openArchive(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	for n := range a.files {
+		if strings.HasPrefix(n, "asset/common/") && strings.Contains(n, "chr0112") {
+			t.Error("replaces", n)
+		}
+	}
+	for _, n := range []string{"model/chr0161.mdl", "model_info/chr0161.mi", "model/chr0161_m_wait.mdl", "model/chr5121.mdl", "model/chr5121_m_wait.mdl", "model/equ0130.mdl"} {
+		if _, there := a.files["asset/common/"+n]; !there {
+			t.Error("no", n)
+		}
+	}
+	for _, l := range []string{"_en", "_de"} {
+		checkBuilt(t, a, "table"+l+"/", "script"+l+"/", wanted, false)
+		b, _ := a.read("table" + l + "/t_btl_voice.tbl")
+		tb, _ := openTable(b)
+		rows, err := tb.rows("BTLVoiceTable", 88)
+		if err != nil || len(rows) != 5+len(muellerLater.calls)+len(renneLater.calls) {
+			t.Fatal("what they say in a fight", len(rows), err)
+		}
+		for i, c := range muellerLater.calls {
+			r := rows[5+i]
+			if le.Uint32(r) != 59060 || le.Uint32(r[4:]) != c.with || le.Uint32(r[12:]) != c.kind || int(le.Uint64(r[56:])) != len(c.lines) || int(le.Uint64(r[80:])) != len(c.lines) {
+				t.Error("row", i, r)
+			}
+			for k, v := range c.lines {
+				if !slices.Contains(muellerLater.voices, v) || uint64(le.Uint32(tb.b[int(le.Uint64(r[48:]))+4*k:])) != v+7000 || len(c.lines) > 1 && int(tb.b[int(le.Uint64(r[72:]))+k]) != 100/len(c.lines) {
+					t.Error("line", i, k)
+				}
+			}
+		}
+		his, err := a.script("script" + l + "/ani/chr0112p.dat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []string{"NotAPom", "WaitForClip", "AniFieldAttack3", "AniBtlCraft04B", "AniBtlSCraft00"} {
+			if his.find(n) < 0 {
+				t.Error("no", n)
+			}
+		}
+	}
+	// His own faces, moved to where the 1st Chapter looks for them.
+	b, _ = a.read("asset/dx11/image/fc_c0112.dds")
+	at := func(b []byte, x, y int) uint32 { return le.Uint32(b[148+16*(y/4*64+x/4):]) }
+	if len(b) != 148+64*64*16 || le.Uint32(b[16:]) != 256 || at(b, 0, 0) != 0 || at(b, 132, 4) != 128+33 || at(b, 144, 32) != 52*128+2 || at(b, 112, 104) != 26*128+28 || at(b, 252, 252) != 63*128+63 || at(b, 4, 160) != 64 {
+		t.Error("faces of Mueller", len(b))
+	}
+	b, _ = a.read("asset/dx11/image/fc_c5121.dds")
+	mine := picture("scythe_faces")
+	if len(b) != len(mine) || at(b, 112, 104) != 26*128+28 || !bytes.Equal(b[:148+16*64*26], mine[:148+16*64*26]) {
+		t.Error("faces of Renne", len(b))
+	}
+	for n, mine := range map[string]string{"st_c0112": "", "sn_c0112": "", "avfc0112": "", "at_c0112": "", "avfc5121": "", "at_c5121": "", "st_c5121": "scythe", "sn_c5121": "scythe_name"} {
+		want := testPicture
+		if mine != "" {
+			want = picture(mine)
+		}
+		if b, err := a.read("asset/dx11/image/" + n + ".dds"); err != nil || !bytes.Equal(b, want) {
+			t.Error(n, err)
+		}
+	}
+	for _, change := range []func([]byte){func(b []byte) { le.PutUint32(b[16:], 256) }, func(b []byte) { le.PutUint32(b[128:], 71) }} {
+		b := testFaces()
+		change(b)
+		if _, err := oldFaces(b, ""); err == nil {
+			t.Error("took another kind of picture")
+		}
+	}
+}
+
+// Without its fingerprint, the app would take any script.
+func TestPrints(t *testing.T) {
+	for _, p := range people {
+		if p.sequel != nil && !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(p.sequel.print) {
+			t.Error(p.key, p.sequel.print)
+		}
+		if p.sequel == nil {
+			continue
+		}
+		for _, c := range p.sequel.calls {
+			for _, v := range c.lines {
+				if !slices.Contains(p.sequel.voices, v) {
+					t.Error(p.key, "has no line", v)
+				}
+			}
+		}
+	}
+}
+
+// Parts with bones need other shaders than the rest.
+func TestMovingMaterials(t *testing.T) {
+	mesh := func(material, bones uint32) []byte {
+		in := le.AppendUint32(le.AppendUint32(le.AppendUint32(le.AppendUint32(le.AppendUint32(nil, 1), material), 30), 4), bones)
+		b := le.AppendUint32([]byte("\x04part"), uint32(len(in)))
+		return append(le.AppendUint32(append(b, in...), 4), 0, 0, 0, 0)
+	}
+	b := testModel(5, part{1, slices.Concat([]byte{3, 0, 0, 0}, mesh(0, 0), mesh(2, 6), mesh(1, 0))})
+	if m := movingMaterials(b); len(m) != 1 || !m[2] {
+		t.Error(m)
+	}
+}
+
+// With two from the 2nd Chapter and that game gone, each of them can still be switched off. Both go.
+func TestBothGuests(t *testing.T) {
+	a, pac, _ := testApp(t)
+	dir := testSequel(t, pac)
+	if s := a.state(); len(s.People) != 6 || !s.People[3].Joins || s.Problem != "" {
+		t.Errorf("%+v", s)
+	}
+	if err := a.install(); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.setCrafts(edits{"12204": {"cost": 40, "0.1": 90, "1.1": 0, "2.3": 3}, "12201": {"recovery": 50}, "luciola.62": {"power": 150}, "luciola.stats": {"ATS": 100}}); err != nil || a.state().Stale {
+		t.Error(err)
+	}
+	if a.setCrafts(edits{"12201": {"power": 100}}) == nil || a.setCrafts(edits{"12204": {"power": 100}}) == nil {
+		t.Error("gave power to a craft without damage")
+	}
+	a.setCrafts(edits{})
+	for i, who := range [][]string{{"loewe", "richard", "luciola"}, {"loewe", "richard", "walter"}, {"walter"}, {}} {
+		for _, later := range []bool{false, true} {
+			if err := errors.Join(a.setWho([]string{"loewe", "richard", "walter", "luciola", "mueller", "renne"}), a.setSequel(later)); err != nil {
+				t.Fatal(i, err)
+			}
+			os.Rename(dir, dir+"x")
+			if err := a.setWho(who); err != nil {
+				t.Fatal(i, later, err)
+			}
+			if s := a.state(); s.Problem != "" || s.Stale || s.Sequel.On || s.People[2].Joins || s.People[3].Joins || s.People[4].Joins || s.People[5].Joins || s.People[0].Joins != (i < 2) ||
+				!slices.Contains(a.cfg.Away, "walter") || !slices.Contains(a.cfg.Away, "luciola") {
+				t.Errorf("%d %+v", i, s)
+			}
+			os.Rename(dir+"x", dir)
+		}
+	}
+	// But nobody can come from there.
+	os.Rename(dir, dir+"x")
+	if !errors.Is(a.setWho([]string{"loewe", "luciola"}), errNoSequel) {
+		t.Error("joins from a game that isn't there")
+	}
+}
+
 // With both real games, everything gets built, in every language.
 func TestRealSequel(t *testing.T) {
 	pac, dir := pacDirOf(os.Getenv("PLAYASLOEWE_GAME")), sequelDirOf(os.Getenv("PLAYASLOEWE_SEQUEL"))
 	if pac == "" || dir == "" {
 		t.Skip("PLAYASLOEWE_GAME and PLAYASLOEWE_SEQUEL are not set")
 	}
-	for _, wanted := range [][]string{{"loewe", "richard", "walter"}, {"walter"}, {}} {
+	for _, wanted := range [][]string{{"loewe", "richard", "walter", "luciola", "mueller", "renne"}, {"walter"}, {}} {
 		b, err := buildMod(pac, wanted, nil, dir, len(wanted) != 1)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Log(len(b), "bytes")
+	}
+}
+
+// The 1st Chapter waits for whatever is playing, so Mueller would run on the spot when he goes back to standing.
+func TestMuellerStopsRunning(t *testing.T) {
+	if !slices.Contains(muellerLater.detours, detour{"AniBtlWait", "chr_wait_animeclip", 1, 0, "WaitForClip"}) {
+		t.Error("he waits for the clip that plays")
+	}
+	// Where a call is sent has to be one of our own functions, or it would be the game's under another name.
+	for part, p := range map[string]*sequelPart{"chr0118p2": &loeweLater, "chr0120p": &walterLater, "chr5122p": &luciolaLater, "chr0112p": &muellerLater, "chr5121p": &renneLater} {
+		b, err := ownScripts.ReadFile("scripts/" + part + ".dat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		own, err := openScript(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range p.detours {
+			if own.find(d.to) < 0 {
+				t.Error(part, "has no", d.to)
+			}
+		}
 	}
 }

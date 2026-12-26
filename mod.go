@@ -22,7 +22,7 @@ import (
 const (
 	modFile  = "asset_common_font_en.pac"
 	modMark  = "play_as_loewe.json"
-	modModel = 10 // counts up when a new version of the app has to update what it added
+	modModel = 13 // counts up when a new version of the app has to update what it added
 )
 
 var languages = []string{"", "_en", "_de", "_es", "_fr"}
@@ -127,7 +127,7 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 					return nil, err
 				}
 				for _, c := range crafts {
-					if k := c.boss + " " + c.move; c.later != "" {
+					if k := c.name(); c.later != "" {
 						names[k] = later[k]
 					}
 				}
@@ -139,7 +139,19 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 				return nil, err
 			}
 		}
-		if err := buildStory(files, scripts, "script"+l+"/", wanted, later); err != nil {
+		names, err := namesOf(files["table"+l+"/t_name.tbl"])
+		if err != nil {
+			return nil, err
+		}
+		items, err := openTable(files["table"+l+"/t_item.tbl"])
+		if err != nil {
+			return nil, err
+		}
+		if err := addPartyList(items, partyList[l]); err != nil {
+			return nil, err
+		}
+		files["table"+l+"/t_item.tbl"] = items.b
+		if err := buildStory(files, scripts, "script"+l+"/", wanted, later, partyList[l], names); err != nil {
 			return nil, err
 		}
 	}
@@ -152,20 +164,22 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 		}
 	}
 	// The menus need a picture of every party member, and crash if one is missing. The game only has
-	// an icon of them, for the turn order, so the app brings drawings of its own: a sword or a pair of
-	// glasses, and the name where the others have a signature. They have the size and format of the
+	// an icon of them, for the turn order, so the app brings drawings of its own: a sword, a pair of
+	// glasses or a fan, and the name where the others have a signature. They have the size and format of the
 	// others.
 	for _, p := range who {
 		if p.guest && p.more == "" {
 			continue // he has those of his stand-in
 		}
 		for n, k := range map[string]int{
-			"st_" + p.shows(): 0, // the menu and the status page
-			"fc_" + p.shows(): 1, // next to his HP, and in shops and menus: three in one
-			"avf" + p.shows(): 2, // when he talks
-			"sn_" + p.shows(): 3, // the status page
+			"st_" + p.icon: 0, // the menu and the status page
+			"fc_" + p.icon: 1, // next to his HP, and in shops and menus: three in one
+			"avf" + p.icon: 2, // when he talks
+			"sn_" + p.icon: 3, // the status page
 		} {
-			files["asset/dx11/image/"+n+".dds"] = picture(p.pictures[k])
+			if file := "asset/dx11/image/" + n + ".dds"; files[file] == nil { // the 2nd Chapter has some
+				files[file] = picture(p.pictures[k])
+			}
 		}
 	}
 	note, _ := json.Marshal(mark{App: appName, Model: modModel, People: wanted, Sequel: later})
@@ -245,7 +259,7 @@ func (p *person) editNames(t *table, name string) (string, error) {
 		id := le.Uint64(r)
 		switch {
 		case le.Uint64(r[slot:]) == p.slot, id == p.id && p.id != p.from, t.at(r, stats) == p.part,
-			p.double != "" && id == doubleID, p.id == p.from && id == storyID:
+			p.double != "" && id == p.doubleID, p.id == p.from && id == storyID:
 			return "", errUnknownGame
 		case id != p.from:
 		case row >= 0 || t.at(r, model) != p.base || t.at(r, script) != p.base || le.Uint64(r[slot:]) != 0 || t.at(r, stats) != "npc":
@@ -278,7 +292,7 @@ func (p *person) editNames(t *table, name string) (string, error) {
 	le.PutUint64(r[stats:], le.Uint64(r[script:]))
 	if p.double != "" {
 		d := bytes.Clone(r) // before he gets his place in the save, which the double must not have
-		le.PutUint64(d, doubleID)
+		le.PutUint64(d, p.doubleID)
 		le.PutUint64(d[stats:], t.text(p.double))
 		more = append(more, d)
 	}
@@ -321,7 +335,7 @@ func (p *person) addStats(t *table, name string, bonus []int) error {
 		}
 	}
 	if agate == nil || boss == nil || t.at(agate, flags) != "EMD" || agate[side] != 0 || t.at(agate, icon) != "c0005" || le.Uint32(agate[voice:]) != 59005 ||
-		t.at(boss, model) != p.body || t.at(boss, icon) != p.icon || t.at(boss, face) != p.base+"_face" {
+		t.at(boss, model) != p.body || p.face == "" && t.at(boss, icon) != p.icon || t.at(boss, face) != p.base+"_face" {
 		return errUnknownGame
 	}
 	r := bytes.Clone(agate)
@@ -330,7 +344,7 @@ func (p *person) addStats(t *table, name string, bonus []int) error {
 	copy(r[voice:][:4], boss[voice:])
 	if p.face != "" {
 		le.PutUint64(r[face:], t.text(p.face))
-		le.PutUint64(r[icon:], t.text(p.shows()))
+		le.PutUint64(r[icon:], t.text(p.icon))
 		le.PutUint32(r[voice:], p.voice)
 	}
 	look := t.text(p.look)
@@ -481,16 +495,41 @@ func (p *person) buildScripts(files map[string][]byte, from, later *archive, dir
 	}
 	files[dir+"ai/ai_"+p.part+".dat"] = own("ai_" + p.part).b
 	if p.double != "" {
-		files[dir+"ai/ai_"+p.double+".dat"], err = nameCrafts(own("ai_"+p.double), names)
+		b := own("ai_" + p.double).b
+		if !p.guest || later != nil { // a stand-in makes none, and the 1st Chapter has no names for it
+			b, err = nameCrafts(own("ai_"+p.double), names)
+		}
+		files[dir+"ai/ai_"+p.double+".dat"] = b
 	}
 	return err
+}
+
+// namesOf returns what everyone is called in a finished list of characters.
+func namesOf(b []byte) (map[*person]string, error) {
+	t, err := openTable(b)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := t.rows("NameTableData", 104)
+	if err != nil {
+		return nil, err
+	}
+	names := map[*person]string{}
+	for _, r := range rows {
+		for _, p := range people {
+			if le.Uint64(r) == p.id {
+				names[p] = t.at(r, 8)
+			}
+		}
+	}
+	return names, nil
 }
 
 // The only scene in the game that uses Loewe's ID, near the end of the story.
 const sceneOfLoewe = "scena/mp2071_03.dat"
 
 // buildStory makes the two scripts that decide who is around.
-func buildStory(files map[string][]byte, from *archive, dir string, wanted []string, sequel bool) error {
+func buildStory(files map[string][]byte, from *archive, dir string, wanted []string, sequel bool, w listTexts, names map[*person]string) error {
 	system, err := from.script(dir + "scena/system.dat")
 	if err != nil {
 		return err
@@ -502,6 +541,17 @@ func buildStory(files map[string][]byte, from *archive, dir string, wanted []str
 	hook, err := joinScript(wanted, sequel)
 	if err != nil {
 		return err
+	}
+	if hook, err = w.say(hook, names); err != nil {
+		return err
+	}
+	for _, f := range [][2]string{{menuClosed, menuClosedOfGame}, {leaderChanged, leaderChangedOfGame}} {
+		if i := system.find(f[0]); i < 0 || system.funcs[i].args != 1 {
+			return errUnknownGame
+		}
+		if err := system.rename(f[0], f[1]); err != nil {
+			return err
+		}
 	}
 	if files[dir+"scena/system.dat"], err = link(system, hook); err != nil {
 		return err

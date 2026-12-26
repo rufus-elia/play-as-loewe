@@ -425,7 +425,7 @@ fn AniLadderDownEnd(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
 
 // "Come at me", when the player switches to him.
 fn AniVoiceFieldChange() {
-	common.AniVoiceFieldChange(2545, 2545);
+	common.AniVoiceFieldChange(46889, 46889); // as short as the lines of the others, about half a second
 	return;
 }
 

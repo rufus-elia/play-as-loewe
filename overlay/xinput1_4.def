@@ -1,0 +1,14 @@
+LIBRARY XINPUT1_4.dll
+EXPORTS
+	XInputGetState = PadGetState @2
+	XInputSetState = PadSetState @3
+	XInputGetCapabilities = PadGetCapabilities @4
+	XInputEnable = PadEnable @5
+	XInputGetBatteryInformation = PadGetBatteryInformation @7
+	XInputGetKeystroke = PadGetKeystroke @8
+	XInputGetAudioDeviceIds = PadGetAudioDeviceIds @10
+	PadGetStateEx @100 NONAME
+	PadWaitForGuideButton @101 NONAME
+	PadCancelGuideButtonWait @102 NONAME
+	PadPowerOffController @103 NONAME
+	PadGetCapabilitiesEx @108 NONAME

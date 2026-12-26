@@ -80,8 +80,8 @@ func (p *sequelPart) graft(base, from *script, names []string, sum hash.Hash) ([
 // detour sends some calls in one of his actions to another function, which this app brings: those that
 // give a number to a command that can't deal with it in the 1st Chapter.
 type detour struct {
-	in, call string
-	arg      int // which of the values it gets, from 0
+	in, call string // in is empty if it is about all of them
+	arg      int    // which of the values it gets, from 0
 	is       int
 	to       string
 }
@@ -89,13 +89,9 @@ type detour struct {
 const everyone = 65532 // everyone else on the map
 
 func (s *script) detour(d detour) *script {
-	scene, called := s.find(d.in), s.find(d.call)
-	if scene < 0 || called < 0 {
+	called := s.find(d.call)
+	if called < 0 {
 		return s
-	}
-	ops, err := s.ops(scene)
-	if err != nil {
-		return s // graft finds out too
 	}
 	is := uint32(1<<30 | d.is)
 	out := s.renamed(called, d.to)
@@ -103,17 +99,25 @@ func (s *script) detour(d detour) *script {
 	f.flags &^= isCommand
 	out.funcs[called] = s.funcs[called]
 	out.funcs = append(out.funcs, f)
-	for k, o := range ops {
-		at := k - 1 - d.arg // the first value is pushed last
-		if o.kind == opCall && int(le.Uint16(s.b[o.at+1:])) == called && at >= 0 && ops[at].kind == opPush && le.Uint32(s.b[ops[at].at+2:]) == is {
-			le.PutUint16(out.b[o.at+1:], uint16(len(s.funcs)))
+	for i, scene := range s.funcs {
+		if d.in == "" && scene.flags&isCommand != 0 || d.in != "" && scene.name != d.in {
+			continue
 		}
-	}
-	calls := s.funcs[scene]
-	for k := range int(calls.calls) { // the list of what it calls
-		at := int(calls.callsAt) + callSize*k
-		if arg := int(le.Uint32(s.b[at+8:])) + 8*d.arg; int(int32(le.Uint32(s.b[at:]))) == called && int(le.Uint16(s.b[at+6:])) > d.arg && s.has(arg, 8) && le.Uint32(s.b[arg:]) == is {
-			le.PutUint32(out.b[at:], uint32(len(s.funcs)))
+		ops, err := s.ops(i)
+		if err != nil {
+			return s // graft finds out too
+		}
+		for k, o := range ops {
+			at := k - 1 - d.arg // the first value is pushed last
+			if o.kind == opCall && int(le.Uint16(s.b[o.at+1:])) == called && at >= 0 && ops[at].kind == opPush && le.Uint32(s.b[ops[at].at+2:]) == is {
+				le.PutUint16(out.b[o.at+1:], uint16(len(s.funcs)))
+			}
+		}
+		for k := range int(scene.calls) { // the list of what it calls
+			at := int(scene.callsAt) + callSize*k
+			if arg := int(le.Uint32(s.b[at+8:])) + 8*d.arg; int(int32(le.Uint32(s.b[at:]))) == called && int(le.Uint16(s.b[at+6:])) > d.arg && s.has(arg, 8) && le.Uint32(s.b[arg:]) == is {
+				le.PutUint32(out.b[at:], uint32(len(s.funcs)))
+			}
 		}
 	}
 	return out
@@ -285,6 +289,7 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 	whole := func(v uint32) (int, bool) { return int(int32(v<<2) >> 2), v>>30 == 1 }
 	number := func(v int) uint32 { return 1<<30 | uint32(v)&0x3FFFFFFF }
 	for i := range n {
+		picks := false // does it pick a voice line first, and say it later
 		// Changes the values of a call, of which there are n: get and put read and write one of them.
 		change := func(group, command, fn, n int, get func(k int) (int, bool), put func(k, v int)) error {
 			which := "" // for each value: an effect, a place, a voice line, or clips
@@ -297,10 +302,13 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 					which = " e"
 				case name == "effect_play":
 					which = " es"
-				case strings.HasPrefix(name, "effect_") && name != "effect_play_fattack":
-					which = " s"
+				case name == "effect_play_fattack": // the last value is often left out
+					which = " e ee"
+					if _, there := get(attackPlace); there {
+						which = " e ee     s"
+					}
 				case strings.HasPrefix(name, "effect_"):
-					return errFormat
+					which = " s"
 				case name == "sound_play_voice":
 					which = " v"
 				case name == "chr_release_animeclip_group" && s.funcs[i].name == "AniBtlSCraft10":
@@ -310,12 +318,17 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 				which = " e"
 			case group == 14 && command == 2: // play
 				which = " es"
-			case group == 14 && command != 14:
-				which = " s"
+			case group == 14 && command == 14:
+				which = " e ee"
+				if n > attackPlace {
+					which = " e ee     s"
+				}
 			case group == 14:
-				return errFormat
+				which = " s"
 			case group == 6 && command == playVoices:
 				which = " " + strings.Repeat("v", n-1)
+			case group == 6 && command == playVoicesAt:
+				which = "     " + strings.Repeat("v", n-5)
 			case group == 1 && command == releaseClips && s.funcs[i].name == "AniBtlSCraft10":
 				which = " c"
 			}
@@ -334,6 +347,9 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 				v, ok := get(k)
 				switch {
 				case w == ' ', w == 'v' && p.up == 0:
+					continue
+				case w == 'v' && !ok:
+					picks = true
 					continue
 				case !ok:
 				case w == 'e':
@@ -364,7 +380,14 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 			default:
 				continue
 			}
-			at := func(a int) int { return k - 1 - a } // the first argument is pushed last
+			at := func(a int) int { // the first argument is pushed last
+				for j := k - 1; j >= max(0, k-1-a); j-- {
+					if ops[j].kind == opReturn { // there it starts, so it has no more
+						return -1
+					}
+				}
+				return k - 1 - a
+			}
 			if err := change(group, command, fn, n, func(a int) (int, bool) {
 				if at(a) < 0 || ops[at(a)].kind != opPush {
 					return 0, false
@@ -372,6 +395,16 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 				return whole(le.Uint32(s.b[ops[at(a)].at+2:]))
 			}, func(a, v int) { le.PutUint32(s.b[ops[at(a)].at+2:], number(v)) }); err != nil {
 				return err
+			}
+		}
+		if picks {
+			for _, o := range ops {
+				if o.kind != opPush {
+					continue
+				}
+				if v, ok := whole(le.Uint32(s.b[o.at+2:])); ok && slices.Contains(p.voices, uint64(v)) {
+					le.PutUint32(s.b[o.at+2:], number(v+int(p.up)))
+				}
 			}
 		}
 		f := s.funcs[i]
@@ -398,12 +431,18 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 			}
 		}
 	}
-	// His sounds are in his own script here.
+	// His sounds are in his own script here, and some names are others.
 	b, err := s.retext(func(t string) string {
 		if n, there := strings.CutPrefix(t, "sound_ani."); there && slices.Contains(p.sounds, n) {
 			return n
 		}
-		return t
+		if n, there := p.texts[t]; there {
+			return n
+		}
+		if from, n, _ := strings.Cut(t, "."); p.texts[from] != "" {
+			return p.texts[from] + "." + n
+		}
+		return p.renamed(t)
 	})
 	if err != nil {
 		return err
@@ -457,16 +496,18 @@ func (p *sequelPart) checkMoves(modules map[string]*script) error {
 const (
 	releaseClips = 36 // chr_release_animeclip_group
 	playVoices   = 34 // one of these voice lines
+	playVoicesAt = 35 // the same, after four more values
+	attackPlace  = 10 // where effect_play_fattack takes its place
 )
 
-// oldEffect returns the number of an effect. Up to 341 they are shared by all fighters, and the 2nd
-// Chapter moved those by 100. The others are numbers a fighter gives his own: some for good, and the
+// oldEffect returns the number of an effect. Those below 5000 are shared by all fighters, and the 2nd
+// Chapter moved them by 100. The others are numbers a fighter gives his own: some for good, and the
 // rest for one move, from three ranges: for crafts, for S-Crafts, and for the whole screen.
 func oldEffect(n int) (int, bool) {
 	switch {
-	case n >= 200 && n <= 341:
+	case n >= 200 && n <= 341, n == 542: // the last one is for the moment a blow freezes everything
 		return n - 100, true
-	case n >= 5000 && n < 5010: // for good
+	case n >= 5000 && n < 5020: // for good
 		return n, true
 	case n >= 5040 && n < 5056, n >= 5080 && n < 5096:
 		return n - 20, true
@@ -479,12 +520,12 @@ func oldEffect(n int) (int, bool) {
 }
 
 // morePlaces are those the 1st Chapter has no room for where the others go. Here, arts use them.
-var morePlaces = []int{86, 88, 90, 95, 87, 89, 91, 46, 47, 48}
+var morePlaces = []int{86, 88, 90, 95, 87, 89, 91, 46, 47, 48, 93}
 
 // oldPlace does the same for the place an effect plays in. There can only be one in each.
 func oldPlace(n int) (int, bool) {
 	switch {
-	case n >= 0 && n < 16, n == 5005: // what he always has
+	case n >= 0 && n < 16, n == 5005, n == -2: // what he always has, and any place that is free
 		return n, true
 	case n >= 30 && n < 46: // crafts
 		return n - 14, true

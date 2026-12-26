@@ -35,7 +35,8 @@ func cstr(b []byte, o uint64) string {
 //	per file, in the order of the hashes: u64 hash, u64 where its name is, u64 size, u64 where its data is
 //	names, data
 type archive struct {
-	f     *os.File
+	f     io.ReaderAt
+	close func()
 	files map[string][2]uint64 // size and position by name
 }
 
@@ -46,9 +47,17 @@ func openArchive(path string) (*archive, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &archive{f: f, files: map[string][2]uint64{}}
-	if err := a.readHeader(); err != nil {
+	a, err := readArchive(f, func() { f.Close() })
+	if err != nil {
 		f.Close()
+		return nil, err
+	}
+	return a, nil
+}
+
+func readArchive(f io.ReaderAt, close func()) (*archive, error) {
+	a := &archive{f: f, close: close, files: map[string][2]uint64{}}
+	if err := a.readHeader(); err != nil {
 		return nil, err
 	}
 	return a, nil
@@ -56,7 +65,7 @@ func openArchive(path string) (*archive, error) {
 
 func (a *archive) readHeader() error {
 	start := make([]byte, 16)
-	if _, err := io.ReadFull(a.f, start); err != nil || string(start[:4]) != "FPAC" || le.Uint32(start[12:]) != 1 {
+	if _, err := a.f.ReadAt(start, 0); err != nil || string(start[:4]) != "FPAC" || le.Uint32(start[12:]) != 1 {
 		return errFormat
 	}
 	n, size := int(le.Uint32(start[4:])), int64(le.Uint32(start[8:]))
@@ -77,8 +86,6 @@ func (a *archive) readHeader() error {
 	}
 	return nil
 }
-
-func (a *archive) close() { a.f.Close() }
 
 func (a *archive) read(name string) ([]byte, error) {
 	at, ok := a.files[name]

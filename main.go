@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"crypto/rand"
 	"embed"
 	"encoding/hex"
@@ -29,7 +28,7 @@ var uiFiles embed.FS
 var version = "development build"
 
 const (
-	appName    = "Play as Loewe and Richard" // in the archive. The window has all three names
+	appName    = "Play as Loewe and Richard" // in the archive. The window says "and others"
 	firstName  = "Play as Loewe"             // and before Richard
 	gameFolder = "Trails in the Sky 1st Chapter"
 )
@@ -40,6 +39,7 @@ type config struct {
 	Away      []string `json:"away,omitempty"` // who should not join
 	Crafts    edits    `json:"crafts,omitempty"`
 	Sequel    bool     `json:"sequel,omitempty"` // Loewe as he is in the 2nd Chapter
+	NoMenu    bool     `json:"noMenu,omitempty"` // no menu over the game
 }
 
 type app struct {
@@ -231,6 +231,7 @@ type state struct {
 
 	People []personInfo `json:"people"`
 	Sequel sequelInfo   `json:"sequel"`
+	Menu   menuInfo     `json:"menu"`
 
 	Saves  []saveInfo `json:"saves"`  // the ones someone is in
 	Unread int        `json:"unread"` // how many could not be read
@@ -282,6 +283,7 @@ func (a *app) wanted(m mark, there bool) []string {
 }
 
 func (a *app) state() state {
+	a.takeNumbers()
 	pac, dir := a.findGame(), a.findSaves()
 	s := state{AppVersion: version, SavesPath: dir, CustomGame: a.cfg.GamePath != "", CustomSaves: a.cfg.SavesPath != "",
 		GamePath: strings.TrimSuffix(pac, filepath.Join(string(filepath.Separator), "pac", "steam")), Running: gameRunning()}
@@ -310,12 +312,11 @@ func (a *app) state() state {
 	default:
 		s.Mod = "in"
 	}
-	want, err := a.expected(pac, wanted)
-	if err != nil {
+	s.Menu = a.menuInfo(pac)
+	if _, err := a.expected(pac, wanted); err != nil {
 		s.Problem = friendly(err)
 	} else if s.Mod == "in" {
-		have, err := os.ReadFile(s.File)
-		s.Stale = err != nil || !bytes.Equal(have, want)
+		s.Stale = a.stale(pac, wanted)
 	}
 	return s
 }
@@ -336,11 +337,19 @@ func (a *app) install() error {
 	if !mine && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("another mod already uses %s, so nothing was changed", modFile)
 	}
-	b, err := a.expected(pac, a.wanted(m, mine))
+	return a.put(pac, a.wanted(m, mine))
+}
+
+// put writes the archive and what belongs to it.
+func (a *app) put(pac string, wanted []string) error {
+	b, err := a.expected(pac, wanted)
 	if err != nil {
 		return err
 	}
-	return writeFile(file, b)
+	if err := writeFile(filepath.Join(pac, modFile), b); err != nil {
+		return err
+	}
+	return a.placeMenu(pac, b, wanted)
 }
 
 // setWho keeps who should join, and puts that into the game if the archive is there.
@@ -350,12 +359,21 @@ func (a *app) setWho(who []string) error {
 			return errors.New("the app doesn't know one of them")
 		}
 	}
-	if hasGuest(who) && a.findSequel() == "" {
-		return errNoSequel
-	}
 	away, sequel := a.cfg.Away, a.cfg.Sequel
-	if m, mine, _ := readMark(filepath.Join(a.findGame(), modFile)); a.findSequel() == "" && (hasGuest(a.wanted(m, mine)) || !slices.Contains(who, "loewe")) {
-		a.cfg.Sequel = false // else neither could go, because the other one still needs the 2nd Chapter
+	if a.findSequel() == "" {
+		m, mine, _ := readMark(filepath.Join(a.findGame(), modFile))
+		before := a.wanted(m, mine)
+		// Without the 2nd Chapter, all that comes from it goes together. If only one of them went, the
+		// others would still need it, and nobody could go.
+		if slices.ContainsFunc(before, func(k string) bool { return known(k).guest && !slices.Contains(who, k) }) {
+			who = slices.DeleteFunc(slices.Clone(who), func(k string) bool { return known(k).guest })
+		}
+		if hasGuest(who) {
+			return errNoSequel
+		}
+		if hasGuest(before) || !slices.Contains(who, "loewe") {
+			a.cfg.Sequel = false
+		}
 	}
 	a.cfg.Away = nil
 	for _, p := range people {
@@ -412,11 +430,7 @@ func (a *app) replace(wanted []string) error {
 	if gameRunning() {
 		return errRunning
 	}
-	b, err := a.expected(pac, wanted)
-	if err != nil {
-		return err
-	}
-	return writeFile(file, b)
+	return a.put(pac, wanted)
 }
 
 // setCrafts keeps new numbers for the crafts, and puts them into the game if the archive is there.
@@ -445,10 +459,16 @@ func (a *app) remove() error {
 	}
 	file := filepath.Join(a.findGame(), modFile)
 	_, mine, err := readMark(file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	} else if !mine {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	} else if err == nil && !mine {
 		return fmt.Errorf("%s belongs to another mod, so it was not removed", modFile)
+	}
+	if e := a.removeMenu(a.findGame()); e != nil { // first, because it asks the archive's scripts for things
+		return e
+	}
+	if err != nil { // it is already gone
+		return nil
 	}
 	return os.Remove(file)
 }
@@ -505,6 +525,13 @@ func (a *app) routes() http.Handler {
 			return errors.New("the app didn't understand which Loewe to use")
 		}
 		return a.setSequel(*b.On)
+	}))
+	m.HandleFunc("POST /api/menu", a.api(func(r *http.Request) error {
+		var b struct{ On *bool }
+		if json.NewDecoder(r.Body).Decode(&b) != nil || b.On == nil {
+			return errors.New("the app didn't understand if you want the menu")
+		}
+		return a.setMenu(*b.On)
 	}))
 	m.HandleFunc("POST /api/remove", a.api(func(*http.Request) error { return a.remove() }))
 	m.HandleFunc("POST /api/crafts", a.api(func(r *http.Request) error {

@@ -30,8 +30,12 @@ var effects = map[uint32]struct {
 	kinds []string
 }{
 	32:  {"Freeze", []string{"chance"}},
+	34:  {"Sleep", []string{"chance"}},
 	35:  {"Burn", []string{"chance"}},
+	36:  {"Seal", []string{"chance"}},
 	37:  {"Mute", []string{"chance"}},
+	39:  {"Confuse", []string{"chance"}},
+	41:  {"Deathblow", []string{"chance"}},
 	45:  {"Delay enemy", []string{"chance", "delay"}},
 	47:  {"Impede", []string{"chance"}},
 	86:  {"STR down", []string{"chance", "turns", "tier"}},
@@ -41,6 +45,7 @@ var effects = map[uint32]struct {
 	90:  {"SPD down", []string{"chance", "turns", "tier"}},
 	93:  {"All stats down", []string{"chance", "turns", "tier"}},
 	94:  {"Remove buffs", []string{"chance"}},
+	212: {"Absorb CP", []string{"chance"}},
 	221: {"Steal bonus", []string{"chance"}},
 }
 
@@ -56,7 +61,7 @@ var limits = map[string][2]int{"chance": {0, 100}, "turns": {0, 99}, "tier": {1,
 // craftKey is what the settings and the window call one of his crafts. Everyone's normal attack has
 // the same ID. Loewe was there first, so his has nothing in front.
 func (p *person) craftKey(c craft) string {
-	if c.id == normalAttack && p != &loewe {
+	if c.id == normalAttack && p.key != loewe.key {
 		return fmt.Sprintf("%s.%d", p.key, c.id)
 	}
 	return fmt.Sprint(c.id)

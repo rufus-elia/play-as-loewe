@@ -44,7 +44,7 @@ func testScript(funcs map[string]int) []byte {
 	}
 	types := uint32(len(b))
 	for i := 0; i < 16; i++ {
-		b = le.AppendUint32(b, 1)
+		b = le.AppendUint32(b, 1|8) // a value that can be left out
 	}
 	at := len(b)
 	for i, n := range names {
@@ -147,12 +147,13 @@ func testTables(dir string) map[string][]byte {
 	r = blockAt(skills, 0)
 	skills = putTexts(skills, []textRow{{r + 176, 8, "BE"}, {r + 176, 144, "AniBtlAttack"}, {r + 176, 152, "Attack"}, {r + 2*176, 8, "BSC"}, {r + 2*176, 144, "AniBtlCraft01"}, {r + 2*176, 160, ""}})
 
-	items := makeTable(block{"ItemTableData", 232, [][]byte{row(232, map[int]uint32{0: 570, 4: 1, 0x18: 11 | 8<<8, 0x88: 395, 0x90: 245, 0xA4: 15, 0xAC: 10, 0xB8: 99, 0xBC: 50000}), row(232, map[int]uint32{0: 1116})}}, block{"Other", 8, [][]byte{row(8, nil)}})
+	items := makeTable(block{"ItemTableData", 232, [][]byte{row(232, map[int]uint32{0: 570, 4: 1, 0x18: 11 | 8<<8, 0x88: 395, 0x90: 245, 0xA4: 15, 0xAC: 10, 0xB8: 99, 0xBC: 50000}), row(232, map[int]uint32{0: 1116}), row(232, map[int]uint32{0: 223, 4: 0xFFFF, 0x18: 0x50C02, 0xB8: 1, 0xDC: 42})}}, block{"Other", 8, [][]byte{row(8, nil)}})
 	r = blockAt(items, 0)
-	items = putTexts(items, []textRow{{r, 8, ""}, {r, 0x10, "DL"}, {r, 0xC8, "Dual Plovers"}, {r, 0xD0, "Two swords."}})
+	items = putTexts(items, []textRow{{r, 8, ""}, {r, 0x10, "DL"}, {r, 0xC8, "Dual Plovers"}, {r, 0xD0, "Two swords."},
+		{r + 2*232, 8, "M"}, {r + 2*232, 0x10, ""}, {r + 2*232, 0xC0, "system.UsePortraitItem"}, {r + 2*232, 0xC8, "Dorothy's Photo"}, {r + 2*232, 0xD0, "A photo."}})
 
-	calls := makeTable(block{"BTLVoiceTable", 88, [][]byte{row(88, map[int]uint32{0: 59035, 12: 22, 48: 1, 56: 1}), row(88, map[int]uint32{0: 59035, 12: 40, 48: 1, 56: 1}), row(88, map[int]uint32{0: 59035, 12: 15, 48: 1, 56: 1}),
-		row(88, map[int]uint32{0: 59035, 12: 16, 48: 1, 56: 1}), row(88, map[int]uint32{0: 59033, 12: 22})}})
+	calls := makeTable(block{"BTLVoiceTable", 88, [][]byte{row(88, map[int]uint32{0: 59035, 4: 65535, 12: 22, 48: 1, 56: 1, 80: 1}), row(88, map[int]uint32{0: 59035, 4: 65535, 12: 40, 48: 1, 56: 1, 80: 1}), row(88, map[int]uint32{0: 59035, 4: 65535, 12: 15, 48: 1, 56: 1, 80: 1}),
+		row(88, map[int]uint32{0: 59035, 4: 65535, 12: 16, 48: 1, 56: 1, 80: 1}), row(88, map[int]uint32{0: 59033, 12: 22})}})
 	return map[string][]byte{dir + "t_btl_voice.tbl": calls, dir + "t_name.tbl": names, dir + "t_status.tbl": stats, dir + "t_chrdata.tbl": camp, dir + "t_orbment.tbl": quartz, dir + "t_costume.tbl": covers, dir + "t_skill.tbl": skills, dir + "t_item.tbl": items}
 }
 
@@ -182,7 +183,7 @@ func called(t *testing.T, s *script) map[string]map[string]int {
 
 func testScripts(t *testing.T, dir string) map[string][]byte {
 	files := map[string][]byte{
-		dir + "scena/system.dat":              testScript(map[string]int{"DebugProc": 0, "OnMapReinit": 0}),
+		dir + "scena/system.dat":              testScript(map[string]int{"DebugProc": 0, "OnMapReinit": 0, "OnCampMenuClose": 1, "OnLeaderChanged": 1}),
 		dir + "ani/something_the_mod_ignores": []byte("x"),
 	}
 	shared := map[string]map[string]int{"common": {}, "btlcom": {}, "sound_ani": {}}
@@ -315,7 +316,7 @@ func TestBuild(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer a.close()
-		if len(a.files) != 2*(7+2+3+4)+8+1 {
+		if len(a.files) != 2*(11+2+3+4+3)+8+1 {
 			t.Errorf("%d files", len(a.files))
 		}
 		// The size of each picture has to be the one the menus expect.
@@ -372,54 +373,78 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 		}
 		return strings.Join(out, ",")
 	}
-	names, rows := open("t_name.tbl", "NameTableData", 104, 4+4)
 	look := "chr0118_c11"
 	if later {
 		look = "chr0118"
 	}
-	him, face, icon := "chr0108", "chr0108_face", "c0108" // Richard stands in for Walter
-	real := slices.Contains(wanted, "walter")
-	if real {
-		him, face, icon = "chr0120", "chr0120_face", "c0120"
+	// Richard stands in for those who are only in the 2nd Chapter.
+	type guest struct {
+		model, face, icon string
+		voice             uint32
+		real              bool
 	}
-	for id, want := range map[uint64]string{
-		117:      "Loewe" + tables + "," + look + ",chr0118p,chr0118p",
-		doubleID: "Loewe" + tables + "," + look + ",chr0118p,chr0118p_e01", // his double has the same row, but its own stats and no place in the save
-		storyID:  "Loewe" + tables + ",chr0118,chr0118,npc",                // and the story keeps the one it knows
-		108:      "Colonel Richard,chr0108,chr0108,npc",
-		158:      "Richard,chr0108,chr0108p,chr0108p",
-		159:      "Walter," + him + ",chr0120p,chr0120p",
-	} {
+	standIn := guest{"chr0108", "chr0108_face", "c0108", 7742, false}
+	walters, lucy, major, girl := standIn, standIn, standIn, standIn
+	if slices.Contains(wanted, "walter") {
+		walters = guest{"chr0120", "chr0120_face", "c0120", 59055, true}
+	}
+	if slices.Contains(wanted, "luciola") {
+		lucy = guest{"chr5122", "chr5122_face", "c5122", 59057, true}
+	}
+	if slices.Contains(wanted, "mueller") {
+		major = guest{"chr0161", "chr0112_face", "c0112", 59060, true}
+	}
+	if slices.Contains(wanted, "renne") {
+		girl = guest{"chr5121", "chr5121_face", "c5121", 59056, true}
+	}
+	names, rows := open("t_name.tbl", "NameTableData", 104, 4+8)
+	is := map[uint64]string{
+		117:              "Loewe" + tables + "," + look + ",chr0118p,chr0118p",
+		loewe.doubleID:   "Loewe" + tables + "," + look + ",chr0118p,chr0118p_e01", // his double has the same row, but its own stats and no place in the save
+		storyID:          "Loewe" + tables + ",chr0118,chr0118,npc",                // and the story keeps the one it knows
+		108:              "Colonel Richard,chr0108,chr0108,npc",
+		158:              "Richard,chr0108,chr0108p,chr0108p",
+		159:              "Walter," + walters.model + ",chr0120p,chr0120p",
+		160:              "Luciola," + lucy.model + ",chr5122p,chr5122p",
+		161:              "Mueller," + major.model + ",chr0112p,chr0112p",
+		162:              "Renne," + girl.model + ",chr5121p,chr5121p",
+		luciola.doubleID: "Luciola," + lucy.model + ",chr5122p,chr5122p_e01",
+	}
+	for id, want := range is {
 		r := find(rows, id, 0)
-		slot := map[uint64]uint64{117: 25, 158: 26, 159: 27}[id]
+		slot := map[uint64]uint64{117: 25, 158: 26, 159: 27, 160: 28, 161: 29, 162: 30}[id]
 		if r == nil || texts(names, r, 8, 16, 32, 64) != want || le.Uint64(r[56:]) != slot {
 			t.Error(id, r, want)
 		}
 	}
-	voice := uint32(7742)
-	if real {
-		voice = 59055
-		if r := find(rows, 159, 0); names.at(r, 24) != "chr0120_face" {
-			t.Error("his face", names.at(r, 24))
+	for id, g := range map[uint64]guest{159: walters, 160: lucy, 161: major, 162: girl} {
+		if r := find(rows, id, 0); g.real && names.at(r, 24) != g.face {
+			t.Error("face", id, names.at(r, 24))
 		}
 	}
-	stats, rows := open("t_status.tbl", "StatusParam", 416, 3+4)
-	for i, want := range []string{"chr0118p,EM,chr0118_face,chr0118p,c0118_c11,Loewe" + tables, "", "chr0108p,EM,chr0108_face,chr0108p,c0108,Richard", "chr0120p,EM," + face + ",chr0120p," + icon + ",Walter"} {
+	stats, rows := open("t_status.tbl", "StatusParam", 416, 3+8)
+	for i, want := range []string{"chr0118p,EM,chr0118_face,chr0118p,c0118_c11,Loewe" + tables, "", "chr0108p,EM,chr0108_face,chr0108p,c0108,Richard", "chr0120p,EM," + walters.face + ",chr0120p," + walters.icon + ",Walter",
+		"chr5122p,EM," + lucy.face + ",chr5122p," + lucy.icon + ",Luciola", "",
+		"chr0112p,EM," + major.face + ",chr0112p," + major.icon + ",Mueller", "chr5121p,EM," + girl.face + ",chr5121p," + girl.icon + ",Renne"} {
 		r := rows[3+i]
-		if want == "" { // the double
-			if texts(stats, r, 0, 8, 0x18, 0x30, 0x38, 0x190) != "chr0118p_e01,M,"+look+",chr0118p,chr0118p_e01,Loewe"+tables || r[0x10] != 0 {
-				t.Error("his double")
+		if want == "" { // a double
+			want = "chr0118p_e01,M," + look + ",chr0118p,chr0118p_e01,Loewe" + tables
+			if i > 1 {
+				want = "chr5122p_e01,M," + lucy.model + ",chr5122p,chr5122p_e01,Luciola"
+			}
+			if got := texts(stats, r, 0, 8, 0x18, 0x30, 0x38, 0x190); got != want || r[0x10] != 0 {
+				t.Error("double", got, want)
 			}
 			continue
 		}
-		if texts(stats, r, 0, 8, 0x20, 0x38, 0x40, 0x190) != want || le.Uint32(r[0x48:]) != []uint32{59033, 0, 7742, voice}[i] || le.Uint32(r[0xE4:]) != []uint32{230, 0, 225, 245}[i] || r[0x10] != 0 {
+		if texts(stats, r, 0, 8, 0x20, 0x38, 0x40, 0x190) != want || le.Uint32(r[0x48:]) != []uint32{59033, 0, 7742, walters.voice, lucy.voice, 0, major.voice, girl.voice}[i] || le.Uint32(r[0xE4:]) != []uint32{230, 0, 225, 245, 205, 0, 250, 200}[i] || r[0x10] != 0 {
 			t.Error("stats", i, r)
 		}
 	}
-	_, camp := open("t_chrdata.tbl", "ChrDataParam", 64, 2+3)
-	_, quartz := open("t_orbment.tbl", "OrbmentSlotParam", 28, 12+18)
-	covers, cover := open("t_costume.tbl", "CostumeParam", 56, 4+3)
-	items, swords := open("t_item.tbl", "ItemTableData", 232, 2+3)
+	_, camp := open("t_chrdata.tbl", "ChrDataParam", 64, 2+6)
+	_, quartz := open("t_orbment.tbl", "OrbmentSlotParam", 28, 12+36)
+	covers, cover := open("t_costume.tbl", "CostumeParam", 56, 4+6)
+	items, swords := open("t_item.tbl", "ItemTableData", 232, 3+6+1)
 	for k, p := range people {
 		if le.Uint64(camp[2+k])&0xFFFF != p.id {
 			t.Error("menu row")
@@ -432,16 +457,19 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 		if r := cover[4+k]; le.Uint32(r) != uint32(p.id)|3<<16 || le.Uint32(r[4:]) != 0 || covers.at(r, 16) != "orbment_cover_BR002" {
 			t.Error("cover", r)
 		}
-		r := swords[2+k]
+		r := swords[3+k]
 		if le.Uint32(r) != p.sword || uint64(le.Uint16(r[4:])) != p.id || r[0x18] != 11 || le.Uint32(r[0x88:]) != 395 || le.Uint32(r[0x90:]) != 245 || le.Uint32(r[0xA4:]) != 15 || le.Uint32(r[0xAC:]) != 10 ||
 			le.Uint32(r[0xB8:]) != 1 || le.Uint32(r[0xBC:]) != 0 || items.at(r, 0x10) != "" || items.at(r, 0xC8) == "Dual Plovers" || !strings.Contains(items.at(r, 0xD0), p.name) {
 			t.Error("sword", r, items.at(r, 0x10), items.at(r, 0xC8), items.at(r, 0xD0))
 		}
 	}
-	skills, rows := open("t_skill.tbl", "SkillParam", 176, 4+9+5+6)
+	skills, rows := open("t_skill.tbl", "SkillParam", 176, 4+9+5+6+6+8+4)
 	checkCrafts(t, &loewe, later, skills, rows[4:13], scripts, []uint16{278, 279, 321, 0, 273, 285, 273})
 	checkCrafts(t, &richard, false, skills, rows[13:18], scripts, []uint16{285, 278, 278, 273})
-	checkCrafts(t, &walter, real, skills, rows[18:], scripts, []uint16{278, 285, 279, 278, 273})
+	checkCrafts(t, &walter, walters.real, skills, rows[18:24], scripts, []uint16{278, 285, 279, 278, 273})
+	checkCrafts(t, &luciola, lucy.real, skills, rows[24:30], scripts, []uint16{0, 279, 278, 321, 273})
+	checkCrafts(t, &mueller, major.real, skills, rows[30:38], scripts, []uint16{285, 279, 285, 278, 273})
+	checkCrafts(t, &renne, girl.real, skills, rows[38:], scripts, []uint16{279, 278, 273})
 
 	script := func(n string) *script {
 		s, err := a.script(scripts + n)
@@ -454,7 +482,7 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 	if system.find("ComeAlong") < 0 || system.find("OnMapReinit") < 0 {
 		t.Error("wrong hook")
 	}
-	for f, k := range map[string]string{"LoeweWanted": "loewe", "RichardWanted": "richard", "WalterWanted": "walter"} {
+	for f, k := range map[string]string{"LoeweWanted": "loewe", "RichardWanted": "richard", "WalterWanted": "walter", "LuciolaWanted": "luciola", "MuellerWanted": "mueller", "RenneWanted": "renne"} {
 		d, err := system.describe(system.find(f))
 		want := " 0\n"
 		if slices.Contains(wanted, k) {
@@ -470,11 +498,45 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 	if err := onlyReturns(system, "DebugProc"); err == nil {
 		t.Error("the hook does nothing")
 	}
+	// The Party List: the item, the game's own function under its new name, and the texts.
+	lang := strings.TrimSuffix(strings.TrimPrefix(scripts, "script"), "/")
+	list := swords[3+len(people)]
+	if le.Uint32(list) != listItem || list[0x18] != 2 || le.Uint32(list[0xB8:]) != 1 || le.Uint32(list[0xBC:]) != 0 || items.at(list, 8) != "M" || items.at(list, 0xC0) != listCall ||
+		items.at(list, 0xC8) != partyList[lang].name || items.at(list, 0xD0) != partyList[lang].help {
+		t.Error("the list", list)
+	}
+	if i, j := system.find(menuClosed), system.find(menuClosedOfGame); i < 0 || j < 0 || j > i || system.funcs[j].args != 1 || system.funcs[i].args != 1 {
+		t.Error("closing the menu", i, j)
+	} else if d, _ := system.describe(i); !strings.Contains(d, menuClosedOfGame) || !strings.Contains(d, "system.ChooseParty") {
+		t.Error("closing the menu", d)
+	}
+	// Someone else takes the lead: the game's own function still runs, and nobody talks on.
+	if i, j := system.find(leaderChanged), system.find(leaderChangedOfGame); i < 0 || j < 0 || j > i || system.funcs[j].args != 1 || system.funcs[i].args != 1 {
+		t.Error("another leader", i, j)
+	} else if d, _ := system.describe(i); !strings.Contains(d, leaderChangedOfGame) || strings.Count(d, " BeQuiet\n") != len(people) {
+		t.Error("another leader", d)
+	} else {
+		for _, p := range people {
+			if !strings.Contains(d, fmt.Sprint(" ", p.id, "\n")) {
+				t.Error(p.key, "talks on:", d)
+			}
+		}
+	}
+	pick, err := system.describe(system.find("PickPeople"))
+	if err != nil {
+		t.Error(err)
+	}
+	said := []string{partyList[lang].says["TEXT_CHOOSE"], partyList[lang].says["TEXT_DONE"], "Loewe" + strings.Replace(scripts, "script", "table", 1), "Richard" + partyList[lang].in}
+	for _, w := range said {
+		if !strings.Contains(pick, w) {
+			t.Errorf("no %q in the list: %s", w, pick)
+		}
+	}
 	for _, p := range people {
 		if c, err := crafts(script("ai/ai_" + p.part + ".dat")); err != nil || len(c) != 0 { // the menu would show them twice
 			t.Error("crafts", c, err)
 		}
-		if s := script("ani/" + p.part + ".dat"); s.find("AniBtlItem") < 0 || s.find("AniFieldAttack") >= len(s.funcs)-70 {
+		if s := script("ani/" + p.part + ".dat"); s.find("AniBtlItem") < 0 || s.find("AniFieldAttack") < 0 || p != &mueller && s.find("AniFieldAttack") >= len(s.funcs)-70 { // Mueller has his own from the 2nd Chapter
 			t.Error("his actions")
 		}
 	}
@@ -501,6 +563,16 @@ func checkCrafts(t *testing.T, p *person, later bool, skills *table, rows [][]by
 		if a := rows[6]; !bytes.Equal(second[:16], a[:16]) || second[16] != 9 || !bytes.Equal(second[24:48], a[24:48]) || le.Uint32(second[48:]) != 12 || le.Uint32(second[52:]) != 150 || le.Uint32(second[64:]) != 86 ||
 			le.Uint16(second[136:]) != 0 || skills.at(second, 144) != "AniBtlChain1" || !strings.HasPrefix(skills.at(second, 152), "└ Regulus Raid") {
 			t.Error("second hit", second)
+		}
+	}
+	if p == &mueller { // two of his crafts do something to himself too
+		first = [][]byte{rows[1], rows[3], rows[5], rows[6], rows[7]}
+		for k, up := range [][2]uint32{{80, 81}, {83, 84}} {
+			a, second := rows[1+2*k], rows[2+2*k]
+			if !bytes.Equal(second[:8], a[:8]) || skills.at(second, 8) != "BSCI" || second[16] != 9 || le.Uint32(second[32:]) != 257 || !bytes.Equal(second[36:48], make([]byte, 12)) || le.Uint32(second[48:]) != up[0] || le.Uint32(second[64:]) != up[1] ||
+				le.Uint32(second[60:]) != 2 || !bytes.Equal(second[80:144], make([]byte, 64)) || !strings.HasPrefix(skills.at(second, 152), "└ ") {
+				t.Error("what it does to himself", k, second)
+			}
 		}
 	}
 	for i, r := range first {
@@ -557,40 +629,64 @@ func TestRefuses(t *testing.T) {
 		return func(f map[string][]byte) { le.PutUint32(f[name][at:], v) }
 	}
 	nameRow := blockAt(testTables("")["t_name.tbl"], 0)
+	photo := blockAt(testTables("")["t_item.tbl"], 0) + 2*232
 	for what, c := range map[string]struct {
 		pac string
 		fn  func(map[string][]byte)
 	}{
-		"save slot 26 used":     {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 26)},
-		"Richard is gone":       {"table_en.pac", word("table_en/t_name.tbl", nameRow+3*104, 9)},
-		"save slot 27 used":     {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 27)},
-		"Walter's ID is used":   {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 159)},
-		"Walter's crafts exist": {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+3*176, 12003|5<<16)},
-		"his gloves exist":      {"table_en.pac", word("table_en/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0)+232, 952)},
-		"his new ID is used":    {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 158)},
-		"the story ID is used":  {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, storyID)},
-		"no scene":              {"script_de.pac", func(f map[string][]byte) { delete(f, "script_de/"+sceneOfLoewe) }},
-		"Loewe isn't in it":     {"script_de.pac", func(f map[string][]byte) { f["script_de/"+sceneOfLoewe] = testScript(map[string]int{"Scene": 0}) }},
-		"save slot 25 used":     {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 25)},
-		"he already has a slot": {"table_en.pac", word("table_en/t_name.tbl", nameRow+104+56, 3)},
-		"he is gone":            {"table_en.pac", word("table_en/t_name.tbl", nameRow+104, 9)},
-		"the double's ID used":  {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, doubleID)},
-		"no table":              {"table_en.pac", func(f map[string][]byte) { delete(f, "table_en/t_orbment.tbl") }},
-		"other row size":        {"table_de.pac", word("table_de/t_status.tbl", 8+72, 420)},
-		"other camp row":        {"table_de.pac", word("table_de/t_chrdata.tbl", blockAt(testTables("")["t_chrdata.tbl"], 0), 117)},
-		"he has a costume":      {"table_de.pac", word("table_de/t_costume.tbl", blockAt(testTables("")["t_costume.tbl"], 0), 117)},
-		"no orbment cover":      {"table_en.pac", word("table_en/t_costume.tbl", blockAt(testTables("")["t_costume.tbl"], 0)+2*56, 2)},
-		"his crafts exist":      {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+3*176, 11703|5<<16)},
-		"he has an attack":      {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0), 62|158<<16)},
-		"no attack of Agate":    {"table_de.pac", word("table_de/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+176, 62|6<<16)},
-		"his sword exists":      {"table_en.pac", word("table_en/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0)+232, 951)},
-		"no Dual Plovers":       {"table_de.pac", word("table_de/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0), 571)},
-		"no longer a sword":     {"table_de.pac", word("table_de/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0)+0x18, 12)},
-		"no orbment of Kloe":    {"table_en.pac", word("table_en/t_orbment.tbl", blockAt(testTables("")["t_orbment.tbl"], 0)+7*28, 3)},
-		"two lines for Kloe":    {"table_en.pac", word("table_en/t_orbment.tbl", blockAt(testTables("")["t_orbment.tbl"], 0)+8*28+4, 1)},
-		"not a table":           {"table_de.pac", func(f map[string][]byte) { f["table_de/t_name.tbl"] = []byte("hello") }},
-		"not a script":          {"script_en.pac", func(f map[string][]byte) { f["script_en/scena/system.dat"] = []byte("hello") }},
-		"no fight against him":  {"script_en.pac", func(f map[string][]byte) { delete(f, "script_en/ai/ai_chr0118_c11_e00.dat") }},
+		"save slot 26 used":      {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 26)},
+		"Richard is gone":        {"table_en.pac", word("table_en/t_name.tbl", nameRow+3*104, 9)},
+		"save slot 27 used":      {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 27)},
+		"Walter's ID is used":    {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 159)},
+		"Walter's crafts exist":  {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+3*176, 12003|5<<16)},
+		"save slot 28 used":      {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 28)},
+		"Luciola's ID is used":   {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 160)},
+		"Luciola's crafts exist": {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+3*176, 12204|5<<16)},
+		"save slot 29 used":      {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 29)},
+		"save slot 30 used":      {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 30)},
+		"Mueller's ID is used":   {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 161)},
+		"Renne's ID is used":     {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 162)},
+		"Mueller's crafts exist": {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+3*176, 12304|5<<16)},
+		"Renne's crafts exist":   {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+3*176, 12402|5<<16)},
+		"her fans exist":         {"table_en.pac", word("table_en/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0)+232, 953)},
+		"his gloves exist":       {"table_en.pac", word("table_en/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0)+232, 952)},
+		"his new ID is used":     {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 158)},
+		"the story ID is used":   {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, storyID)},
+		"no scene":               {"script_de.pac", func(f map[string][]byte) { delete(f, "script_de/"+sceneOfLoewe) }},
+		"Loewe isn't in it":      {"script_de.pac", func(f map[string][]byte) { f["script_de/"+sceneOfLoewe] = testScript(map[string]int{"Scene": 0}) }},
+		"save slot 25 used":      {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 25)},
+		"he already has a slot":  {"table_en.pac", word("table_en/t_name.tbl", nameRow+104+56, 3)},
+		"he is gone":             {"table_en.pac", word("table_en/t_name.tbl", nameRow+104, 9)},
+		"the double's ID used":   {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, uint32(loewe.doubleID))},
+		"no table":               {"table_en.pac", func(f map[string][]byte) { delete(f, "table_en/t_orbment.tbl") }},
+		"other row size":         {"table_de.pac", word("table_de/t_status.tbl", 8+72, 420)},
+		"other camp row":         {"table_de.pac", word("table_de/t_chrdata.tbl", blockAt(testTables("")["t_chrdata.tbl"], 0), 117)},
+		"he has a costume":       {"table_de.pac", word("table_de/t_costume.tbl", blockAt(testTables("")["t_costume.tbl"], 0), 117)},
+		"no orbment cover":       {"table_en.pac", word("table_en/t_costume.tbl", blockAt(testTables("")["t_costume.tbl"], 0)+2*56, 2)},
+		"his crafts exist":       {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+3*176, 11703|5<<16)},
+		"he has an attack":       {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0), 62|158<<16)},
+		"no attack of Agate":     {"table_de.pac", word("table_de/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+176, 62|6<<16)},
+		"his sword exists":       {"table_en.pac", word("table_en/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0)+232, 951)},
+		"no Dual Plovers":        {"table_de.pac", word("table_de/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0), 571)},
+		"the list's item exists": {"table_en.pac", word("table_en/t_item.tbl", photo-232, listItem)},
+		"no photo":               {"table_en.pac", word("table_en/t_item.tbl", photo, 224)},
+		"another kind of photo":  {"table_en.pac", word("table_en/t_item.tbl", photo+0x18, 1)},
+		"a photo without script": {"table_en.pac", word("table_en/t_item.tbl", photo+0xC0, 0)},
+		"no menu to close": {"script_en.pac", func(f map[string][]byte) {
+			f["script_en/scena/system.dat"] = testScript(map[string]int{"DebugProc": 0, "OnMapReinit": 0})
+		}},
+		"the menu closes another way": {"script_en.pac", func(f map[string][]byte) {
+			f["script_en/scena/system.dat"] = testScript(map[string]int{"DebugProc": 0, "OnMapReinit": 0, "OnCampMenuClose": 2})
+		}},
+		"nothing for a new leader": {"script_en.pac", func(f map[string][]byte) {
+			f["script_en/scena/system.dat"] = testScript(map[string]int{"DebugProc": 0, "OnMapReinit": 0, "OnCampMenuClose": 1})
+		}},
+		"no longer a sword":    {"table_de.pac", word("table_de/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0)+0x18, 12)},
+		"no orbment of Kloe":   {"table_en.pac", word("table_en/t_orbment.tbl", blockAt(testTables("")["t_orbment.tbl"], 0)+7*28, 3)},
+		"two lines for Kloe":   {"table_en.pac", word("table_en/t_orbment.tbl", blockAt(testTables("")["t_orbment.tbl"], 0)+8*28+4, 1)},
+		"not a table":          {"table_de.pac", func(f map[string][]byte) { f["table_de/t_name.tbl"] = []byte("hello") }},
+		"not a script":         {"script_en.pac", func(f map[string][]byte) { f["script_en/scena/system.dat"] = []byte("hello") }},
+		"no fight against him": {"script_en.pac", func(f map[string][]byte) { delete(f, "script_en/ai/ai_chr0118_c11_e00.dat") }},
 		"other crafts": {"script_en.pac", func(f map[string][]byte) {
 			f["script_en/ai/ai_chr0118_c11_e00.dat"] = testScript(map[string]int{"SkillTable": 0})
 		}},
@@ -937,7 +1033,7 @@ func TestServer(t *testing.T) {
 	if w := do("POST", "/api/path", "t", a.host, `{"game":"/nowhere"}`); w.Code != 400 {
 		t.Error(w.Code)
 	}
-	if w := do("GET", "/", "", a.host, ""); !strings.Contains(w.Body.String(), "<title>Play as Loewe, Richard and Walter</title>") {
+	if w := do("GET", "/", "", a.host, ""); !strings.Contains(w.Body.String(), "<title>Play as Loewe and others</title>") {
 		t.Error("no window")
 	}
 	if w := do("GET", "/shot?t=t&slot=../x", "", a.host, ""); w.Code != http.StatusForbidden {
@@ -1133,5 +1229,29 @@ func TestRealGame(t *testing.T) {
 		}
 		a.close()
 		t.Log("script"+l, n, "functions")
+	}
+}
+
+func TestPartyListTexts(t *testing.T) {
+	for _, l := range languages {
+		w, ok := partyList[l]
+		if !ok || w.name == "" || w.help == "" || w.in == "" || len(w.says) != len(partyList["_en"].says) {
+			t.Error("texts in", l)
+		}
+		names := map[*person]string{}
+		for _, p := range people {
+			names[p] = p.name
+		}
+		s, err := w.say(own("party"), names)
+		if err != nil {
+			t.Error(l, err)
+			continue
+		}
+		if d, err := s.describe(s.find("UsePartyList")); err != nil || !strings.Contains(d, w.says["TEXT_CLOSE_1"]) {
+			t.Error(l, d, err)
+		}
+	}
+	if _, err := (listTexts{says: map[string]string{}}).say(own("party"), nil); err == nil {
+		t.Error("texts are missing, and nobody noticed")
 	}
 }

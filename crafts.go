@@ -12,6 +12,7 @@ const (
 	normalAttack = 62  // every fighter's normal attack has this ID
 	neverLearned = 200 // the highest level is 120
 	secondHit    = 9   // the kind of row that holds the second part of a craft
+	himself      = 257 // the target of that, if it is about him
 )
 
 // craft is one of his rows in the table of crafts.
@@ -34,11 +35,22 @@ type craft struct {
 
 	later string      // its English name, if it is one from the 2nd Chapter
 	again [][4]uint32 // the effects of its second hit, if they are different. The power is the same
+	self  [][4]uint32 // what it does to himself, besides
+	named string      // the action with this name in the fight against him, if it is a simpler one
+}
+
+// name is where the names of crafts have this one, see crafts in mod.go.
+func (c craft) name() string {
+	if c.named != "" {
+		return c.boss + " " + c.named
+	}
+	return c.boss + " " + c.move
 }
 
 // The moves are the ones from the fight against him, with the strength of a party member's. An
-// effect starts with its kind: 12 damage, 15 damage that counts as arts, 32 freeze, 35 burn, 37 mute,
-// 45 delay, 47 impede, 86 to 90 less STR, DEF, ATS, ADF and SPD, 93 less of everything, 94 removes buffs, 135 calls a helper and 221 takes the
+// effect starts with its kind: 12 damage, 15 damage that counts as arts, 32 freeze, 34 sleep, 35 burn, 37 mute,
+// 39 confuse, 45 delay, 47 impede, 86 to 90 less STR, DEF, ATS, ADF and SPD, 93 less of everything, 80, 81, 83 and
+// 84 more STR, DEF, ADF and SPD, 94 removes buffs, 36 seal, 41 deathblow, 212 takes CP, 135 calls a helper and 221 takes the
 // turn bonus. The first craft of everyone is his normal attack. The rest of its row comes from
 // Agate's.
 
@@ -99,7 +111,7 @@ func (p *person) addCrafts(t *table, crafts []craft, names map[string]string, w 
 			more = append(more, attack)
 			continue
 		}
-		n, learned := names[c.boss+" "+c.move], uint16(1)
+		n, learned := names[c.name()], uint16(1)
 		if c.later != "" && p.more == "" {
 			n, learned = c.later, neverLearned
 		}
@@ -131,21 +143,31 @@ func (p *person) addCrafts(t *table, crafts []craft, names map[string]string, w 
 		le.PutUint64(r[name:], t.text(n))
 		le.PutUint64(r[help:], t.text("<C9>"+w.crafts[i-1]))
 		more = append(more, r)
-		if c.again == nil {
+		// The second part is a row with the same ID, as for Zin's Taunt. The menu shows it below the first.
+		second := c.again
+		if c.self != nil {
+			second = c.self
+		}
+		if second == nil {
 			continue
 		}
-		// The second hit is a row with the same ID, as for Zin's Taunt. The menu shows it below the first.
 		r = bytes.Clone(r)
 		clear(r[effects:move])
 		r[kind] = secondHit
-		for k, e := range c.again {
+		for k, e := range second {
 			for j, v := range e {
 				le.PutUint32(r[effects+16*k+4*j:], v)
 			}
 		}
-		le.PutUint32(r[effects+4:], c.effects[0][1])
-		le.PutUint32(r[stun:], math.Float32bits(c.stun))
-		le.PutUint16(r[rank:], c.rank)
+		if c.self != nil {
+			le.PutUint64(r[flags:], t.text("BSCI"))
+			le.PutUint32(r[target:], himself)
+			clear(r[reach:effects])
+		} else {
+			le.PutUint32(r[effects+4:], c.effects[0][1])
+			le.PutUint32(r[stun:], math.Float32bits(c.stun))
+			le.PutUint16(r[rank:], c.rank)
+		}
 		le.PutUint64(r[name:], t.text("└ "+n))
 		le.PutUint64(r[help:], t.text("---\n---"))
 		more = append(more, r)

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Play as Loewe, Richard and Walter</title>
+<title>Play as Loewe and others</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 31l-3-4V11h6v16z' fill='%23f3a24f'/%3E%3Cpath d='M8 8h16v3H8zM14.5 1h3v7h-3z' fill='%23dfe3ee'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1>Play as Loewe, Richard and Walter</h1>
+  <h1>Play as Loewe and others</h1>
   <button id="settingsBtn">Settings</button>
 </header>
 <div id="notice" class="notice" role="status" hidden></div>
@@ -18,38 +18,64 @@
     <h2 id="headline"></h2>
     <p id="text"></p>
     <div id="who"></div>
-    <p id="needs" hidden>Walter is from Trails in the Sky 2nd Chapter. You need that game on this PC for him.</p>
+    <p id="needs" hidden>Walter, Luciola, Mueller and Renne are made from Trails in the Sky 2nd Chapter. You need that game on this PC for them.</p>
     <div class="actions" id="actions"></div>
   </section>
-  <svg class="swords" viewBox="0 0 240 650" aria-hidden="true">
+  <svg class="swords" viewBox="0 0 240 770" aria-hidden="true">
     <defs>
       <linearGradient id="ember" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#ffe3a6"/><stop offset=".35" stop-color="#f3a24f"/><stop offset=".75" stop-color="#d9512f"/><stop offset="1" stop-color="#8f2230"/>
       </linearGradient>
       <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f97dc"/><stop offset=".5" stop-color="#b4c9f5"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
       <radialGradient id="glow"><stop offset="0" stop-color="#e2603a" stop-opacity=".55"/><stop offset="1" stop-color="#e2603a" stop-opacity="0"/></radialGradient>
+      <radialGradient id="silk" cx="0" cy="60" r="125" gradientUnits="userSpaceOnUse"><stop offset=".36" stop-color="#4a0a1c"/><stop offset=".7" stop-color="#b01a3a"/><stop offset="1" stop-color="#e8375a"/></radialGradient>
+      <radialGradient id="dusk"><stop offset="0" stop-color="#d0487a" stop-opacity=".5"/><stop offset="1" stop-color="#d0487a" stop-opacity="0"/></radialGradient>
       <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1022"/><stop offset="1" stop-color="#4a3f63"/></linearGradient>
+      <linearGradient id="frost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fa7b8"/><stop offset=".5" stop-color="#b9dfe6"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+      <radialGradient id="sky"><stop offset="0" stop-color="#6fc3d6" stop-opacity=".45"/><stop offset="1" stop-color="#6fc3d6" stop-opacity="0"/></radialGradient>
       <radialGradient id="light"><stop offset="0" stop-color="#7f9cf0" stop-opacity=".5"/><stop offset="1" stop-color="#7f9cf0" stop-opacity="0"/></radialGradient>
     </defs>
-    <g id="sword-loewe" transform="translate(-36)">
+    <g id="sword-loewe" transform="translate(-30 6) scale(.8)">
       <ellipse class="lit" cx="100" cy="330" rx="66" ry="225" fill="url(#glow)"/>
       <path class="steel" d="M91 150h18l5 330-14 52-14-52z"/>
       <path class="edge" d="M100 150v382l-14-52 5-330z"/>
       <path class="lit" d="M91 150h18l5 330-14 52-14-52z" fill="url(#ember)"/>
       <path class="hilt" d="M96 34h8v92h-8zM40 126l60-8 60 8-8 12-52 12-52-12zM100 12l11 12-11 12-11-12z"/>
     </g>
-    <g id="sword-richard" transform="translate(76)">
+    <g id="sword-richard" transform="translate(110 6) scale(.8)">
       <ellipse class="lit" cx="100" cy="330" rx="66" ry="225" fill="url(#light)"/>
       <path class="steel" d="M91 142h18c3 120 1 235-10 325-4 28-9 46-18 65 3-30 3-60 3-90z"/>
       <path class="edge" d="M101 142h8c3 120 1 235-10 325-4 28-9 46-18 65 11-34 13-62 14-95z"/>
       <path class="lit" d="M91 142h18c3 120 1 235-10 325-4 28-9 46-18 65 3-30 3-60 3-90z" fill="url(#dawn)"/>
       <path class="hilt" d="M91 14h18v110H91zM66 126h68q5 0 5 5t-5 5H66q-5 0-5-5t5-5z"/>
     </g>
-    <g id="sword-walter" transform="translate(120 590) rotate(-6)">
+    <g id="sword-mueller" transform="translate(120 40) scale(.8)">
+      <ellipse class="lit" cy="300" rx="62" ry="225" fill="url(#sky)"/>
+      <path class="steel" d="M-21 130H21V440L0 500L-21 440z"/>
+      <path class="edge" d="M-21 130H-7V452L0 500L-21 440z"/>
+      <path class="lit" d="M-21 130H21V440L0 500L-21 440z" fill="url(#frost)"/>
+      <path class="hilt" d="M-6 10H6V112H-6zM-44 112H44V130H-44zM-12-6H12V12H-12z"/>
+    </g>
+    <g id="sword-walter" transform="translate(120 498) rotate(-6) scale(.82)">
       <ellipse class="lit" rx="112" ry="66" fill="url(#glow)"/>
       <path class="wire" d="M-15-3c7-10 23-10 30 0M-78-2c-7-4-11-11-13-21M78-2c7-4 11-11 13-21"/>
       <g class="lens"><circle cx="-46" cy="6" r="32"/><circle cx="46" cy="6" r="32"/></g>
       <path class="lit" d="M-68-8a26 26 0 0 1 20-13c-9 6-15 15-17 26a26 26 0 0 1-3-13zM24-8a26 26 0 0 1 20-13c-9 6-15 15-17 26a26 26 0 0 1-3-13z" fill="#fff3d2"/>
+    </g>
+    <g id="sword-luciola" transform="translate(78 668) rotate(-6) scale(.7)">
+      <ellipse class="lit" cy="-6" rx="116" ry="76" fill="url(#dusk)"/>
+      <path class="steel" d="M-40 37L-106 -1L-83 -23L-61 -46L-30 -53L0 -62L30 -53L61 -46L83 -23L106 -1L40 37A46 46 0 0 0 -40 37z"/>
+      <path class="lit" d="M-40 37L-106 -1L-83 -23L-61 -46L-30 -53L0 -62L30 -53L61 -46L83 -23L106 -1L40 37A46 46 0 0 0 -40 37z" fill="url(#silk)"/>
+      <path class="fold" d="M-34 26L-84 -24M-24 18L-59 -43M-12 14L-31 -55M0 12L0 -59M12 14L31 -55M24 18L59 -43M34 26L84 -24"/>
+      <path class="wire" d="M0 60L-34 26M0 60L-24 18M0 60L-12 14M0 60L0 12M0 60L12 14M0 60L24 18M0 60L34 26M0 64L-108 -3M0 64L108 -3"/>
+      <g class="lit" fill="#fdf6b0"><circle cx="-34" cy="-22" r="4"/><circle cx="2" cy="-8" r="3"/><circle cx="24" cy="-38" r="4.5"/><circle cx="48" cy="-12" r="3"/></g>
+    </g>
+    <g id="sword-renne" transform="translate(196 640) rotate(12) scale(.24)">
+      <ellipse class="lit" cx="-60" rx="330" ry="420" fill="url(#light)"/>
+      <path class="hilt" d="M88-440h40v900q0 40-20 40t-20-40z"/>
+      <path class="steel" d="M128-452C-60-560-330-440-372-120C-300-300-130-376 88-330z"/>
+      <path class="lit" d="M128-452C-60-560-330-440-372-120C-300-300-130-376 88-330z" fill="url(#frost)"/>
+      <circle class="hilt" cx="108" cy="-388" r="44"/>
     </g>
   </svg>
   <section id="savesBox" hidden>
@@ -81,8 +107,12 @@
     <input id="savesPath" type="text" required spellcheck="false">
     <div class="line"><button>Change folder</button><button type="button">Use the usual folder</button></div>
   </form>
+  <div class="version menu">
+    <button class="switch" id="menu" role="switch" aria-describedby="menuText"><i></i><span>Menu in the game (F1)</span></button>
+    <p id="menuText"></p>
+  </div>
   <dl>
-    <div><dt>File this app adds<small id="file"></small></dt></div>
+    <div><dt>Files this app adds<small id="file"></small></dt></div>
     <div><dt>App version</dt><dd id="appVersion"></dd></div>
     <div><dt>Licenses</dt><dd><a href="licenses.txt" target="_blank">Read</a></dd></div>
   </dl>

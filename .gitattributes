@@ -2,4 +2,7 @@
 *.go text eol=lf
 *.woff2 binary
 *.dat binary
+*.dll binary
+*.ttf binary
+*.sh text eol=lf
 *.ing text eol=lf

@@ -597,7 +597,7 @@ func checkCalls(add *script, modules map[string]*script, names ...string) error 
 	return errors.New("these actions are missing from the game's scripts, or changed: " + strings.Join(missing, ", "))
 }
 
-// retext replaces texts that a script pushes or lists, by what swap returns for them.
+// retext replaces texts that a script pushes or lists, and the names of the scripts it calls, by what swap returns for them.
 func (s *script) retext(swap func(string) string) ([]byte, error) {
 	out, seen := bytes.Clone(s.b), map[string]uint32{}
 	fix := func(at int) {
@@ -622,8 +622,11 @@ func (s *script) retext(swap func(string) string) ([]byte, error) {
 			return nil, err
 		}
 		for _, o := range ops {
-			if o.kind == opPush {
+			switch o.kind {
+			case opPush:
 				fix(o.at + 2)
+			case opNamed: // the script that has it
+				fix(o.at + 1)
 			}
 		}
 		for k := 0; k < int(f.calls); k++ {

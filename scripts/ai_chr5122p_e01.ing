@@ -1,0 +1,31 @@
+prelude fn btl_ai_algo = system[13,34](num, str, num, num, num, num, num, num, num, num) calls {
+};
+prelude fn btl_ai_skill = system[13,33](num, str, num, num, str, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, str, str, str) calls {
+};
+
+// The copy she makes with Shadow Replication. It has her stats, and weaker versions of two crafts, as in
+// the fight against her.
+//
+// id, flags, category (2 craft), element, flags, target, range, size, angle,
+// 5 x (effect, value, value, value), stun, cast, delay, cost, action, name, description
+
+fn SkillTable() {
+	btl_ai_skill(1002, "BEC", 2, 0, "C", 277, 15, 3.0, 0,
+		15, 130, 0, 0, 35, 100, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		100, 0, 115, 0, "AniBtlCraft02", "Firestorm", "");
+	btl_ai_skill(1003, "BEC", 2, 0, "C", 293, 8, 4.0, 0,
+		15, 140, 0, 0, 47, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		100, 0, 120, 0, "AniBtlCraft03", "Tempest Dance", "");
+	return;
+}
+
+fn Routine00() {
+	btl_ai_algo(1002, "", 35, 255, 0, 0, 0, 4, 0, 0);
+	btl_ai_algo(1003, "", 50, 255, 0, 0, 0, 14, 0, 0);
+	btl_ai_algo(62, "", 100, 255, 0, 0, 0, 1, 0, 0);
+	return;
+}
+
+fn CheckAlgoUse(arg0: num, arg1: num, arg2: num) {
+	return 0;
+}
