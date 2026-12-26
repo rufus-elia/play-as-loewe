@@ -6,9 +6,10 @@ import (
 	"slices"
 )
 
-// The player can change the numbers of their normal attacks and crafts, but not which effects they have.
+// The player can change the numbers of their normal attacks and crafts, but not which effects they
+// have, and give them a bonus on every stat.
 
-// edits holds the changed numbers, by person.craftKey and then by field.key.
+// edits holds the changed numbers, by person.craftKey or statsKey and then by field.key.
 type edits map[string]map[string]int
 
 // field is one number of a craft.
@@ -28,6 +29,7 @@ var effects = map[uint32]struct {
 	name  string
 	kinds []string
 }{
+	32:  {"Freeze", []string{"chance"}},
 	35:  {"Burn", []string{"chance"}},
 	37:  {"Mute", []string{"chance"}},
 	45:  {"Delay enemy", []string{"chance", "delay"}},
@@ -36,12 +38,18 @@ var effects = map[uint32]struct {
 	87:  {"DEF down", []string{"chance", "turns", "tier"}},
 	88:  {"ATS down", []string{"chance", "turns", "tier"}},
 	89:  {"ADF down", []string{"chance", "turns", "tier"}},
+	90:  {"SPD down", []string{"chance", "turns", "tier"}},
 	93:  {"All stats down", []string{"chance", "turns", "tier"}},
 	94:  {"Remove buffs", []string{"chance"}},
 	221: {"Steal bonus", []string{"chance"}},
 }
 
-const damage = 12 // the effect whose value is the power of a craft
+// The effects whose value is the power of a craft. Those that count as arts go by ATS and ADF.
+const damage, artsDamage = 12, 15
+
+func (c craft) hits() bool {
+	return len(c.effects) > 0 && (c.effects[0][0] == damage || c.effects[0][0] == artsDamage)
+}
 
 var limits = map[string][2]int{"chance": {0, 100}, "turns": {0, 99}, "tier": {1, 3}, "delay": {0, 999}}
 
@@ -54,13 +62,58 @@ func (p *person) craftKey(c craft) string {
 	return fmt.Sprint(c.id)
 }
 
+// bonusStats are the stats that can get a bonus. It goes into the start value in his row of stats,
+// so it counts at every level and in every save.
+var bonusStats = []struct {
+	key  string
+	kind string
+	at   int
+}{
+	{"HP", "hp", 0xE4}, {"STR", "stat", 0xF8}, {"DEF", "stat", 0x100}, {"ATS", "stat", 0x108}, {"ADF", "stat", 0x110},
+	{"SPD", "speed", 0x118}, {"ACC", "acc", 0x140}, {"CRT", "crt", 0x148}, {"EVA", "eva", 0x144}, {"AEV", "aev", 0x13C},
+}
+
+// highest is the game's own limit for permanent bonuses.
+func highest(kind string) int {
+	switch kind {
+	case "hp":
+		return 99999
+	case "stat":
+		return 9999
+	}
+	return 999
+}
+
+func (p *person) statsKey() string { return p.key + ".stats" }
+
+// bonus returns what he gets on top of his stats, in the order of bonusStats.
+func (all edits) bonus(p *person) ([]int, error) {
+	e := all[p.statsKey()]
+	out, n := make([]int, len(bonusStats)), len(e)
+	for i, s := range bonusStats {
+		v, ok := e[s.key]
+		if !ok {
+			continue
+		}
+		n--
+		if v < 0 || v > highest(s.kind) {
+			return nil, fmt.Errorf("the %s bonus has to be between 0 and %d", s.key, highest(s.kind))
+		}
+		out[i] = v
+	}
+	if n > 0 {
+		return nil, errors.New("there is no such stat")
+	}
+	return out, nil
+}
+
 // fields lists the numbers of a craft that can be changed.
 func (c craft) fields() []field {
 	var out []field
 	add := func(key, name, kind string, v, min, max int, set func(*craft, int)) {
 		out = append(out, field{Key: key, Name: name, Kind: kind, Orig: v, Value: v, min: min, max: max, set: set})
 	}
-	hits := len(c.effects) > 0 && c.effects[0][0] == damage
+	hits := c.hits()
 	if hits {
 		add("power", "", "power", int(c.effects[0][1]), 0, 99999, func(c *craft, v int) { c.effects[0][1] = uint32(v) })
 	}
@@ -113,6 +166,12 @@ func (all edits) check() error {
 		if _, err := all.with(p); err != nil {
 			return err
 		}
+		if _, err := all.bonus(p); err != nil {
+			return err
+		}
+		if _, ok := all[p.statsKey()]; ok {
+			left--
+		}
 		for _, c := range p.crafts {
 			if _, ok := all[p.craftKey(c)]; ok {
 				left--
@@ -129,15 +188,23 @@ func (all edits) check() error {
 // the original.
 func (all edits) known() edits {
 	out := edits{}
+	keep := func(k, field string, v int) {
+		if out[k] == nil {
+			out[k] = map[string]int{}
+		}
+		out[k][field] = v
+	}
 	for _, p := range people {
+		for _, s := range bonusStats {
+			if v := all[p.statsKey()][s.key]; v > 0 && v <= highest(s.kind) {
+				keep(p.statsKey(), s.key, v)
+			}
+		}
 		for _, c := range p.crafts {
 			k := p.craftKey(c)
 			for _, f := range c.fields() {
 				if v, ok := all[k][f.Key]; ok && v != f.Orig && v >= f.min && v <= f.max {
-					if out[k] == nil {
-						out[k] = map[string]int{}
-					}
-					out[k][f.Key] = v
+					keep(k, f.Key, v)
 				}
 			}
 		}
@@ -147,6 +214,7 @@ func (all edits) known() edits {
 
 type craftInfo struct {
 	ID     string  `json:"id"`
+	Later  bool    `json:"later"` // only the Loewe of the 2nd Chapter has it
 	Fields []field `json:"fields"`
 }
 
@@ -154,7 +222,7 @@ type craftInfo struct {
 func (all edits) info(p *person) []craftInfo {
 	var out []craftInfo
 	for _, c := range p.crafts {
-		i := craftInfo{p.craftKey(c), c.fields()}
+		i := craftInfo{p.craftKey(c), c.later != "" && !p.guest, c.fields()}
 		for k := range i.Fields {
 			if v, ok := all[i.ID][i.Fields[k].Key]; ok {
 				i.Fields[k].Value = v
@@ -163,6 +231,15 @@ func (all edits) info(p *person) []craftInfo {
 		out = append(out, i)
 	}
 	return out
+}
+
+// stats describes his bonuses for the window, in the same way.
+func (all edits) stats(p *person) craftInfo {
+	i := craftInfo{ID: p.statsKey()}
+	for _, s := range bonusStats {
+		i.Fields = append(i.Fields, field{Key: s.key, Kind: s.kind, Value: all[i.ID][s.key]})
+	}
+	return i
 }
 
 // letter returns the icon of the letter that the menu shows for a power. The game stores it with

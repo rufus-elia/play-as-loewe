@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Play as Loewe and Richard</title>
+<title>Play as Loewe, Richard and Walter</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 31l-3-4V11h6v16z' fill='%23f3a24f'/%3E%3Cpath d='M8 8h16v3H8zM14.5 1h3v7h-3z' fill='%23dfe3ee'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1>Play as Loewe and Richard</h1>
+  <h1>Play as Loewe, Richard and Walter</h1>
   <button id="settingsBtn">Settings</button>
 </header>
 <div id="notice" class="notice" role="status" hidden></div>
@@ -18,15 +18,17 @@
     <h2 id="headline"></h2>
     <p id="text"></p>
     <div id="who"></div>
+    <p id="needs" hidden>Walter is from Trails in the Sky 2nd Chapter. You need that game on this PC for him.</p>
     <div class="actions" id="actions"></div>
   </section>
-  <svg class="swords" viewBox="0 0 240 560" aria-hidden="true">
+  <svg class="swords" viewBox="0 0 240 650" aria-hidden="true">
     <defs>
       <linearGradient id="ember" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#ffe3a6"/><stop offset=".35" stop-color="#f3a24f"/><stop offset=".75" stop-color="#d9512f"/><stop offset="1" stop-color="#8f2230"/>
       </linearGradient>
       <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f97dc"/><stop offset=".5" stop-color="#b4c9f5"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
       <radialGradient id="glow"><stop offset="0" stop-color="#e2603a" stop-opacity=".55"/><stop offset="1" stop-color="#e2603a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1022"/><stop offset="1" stop-color="#4a3f63"/></linearGradient>
       <radialGradient id="light"><stop offset="0" stop-color="#7f9cf0" stop-opacity=".5"/><stop offset="1" stop-color="#7f9cf0" stop-opacity="0"/></radialGradient>
     </defs>
     <g id="sword-loewe" transform="translate(-36)">
@@ -42,6 +44,12 @@
       <path class="edge" d="M101 142h8c3 120 1 235-10 325-4 28-9 46-18 65 11-34 13-62 14-95z"/>
       <path class="lit" d="M91 142h18c3 120 1 235-10 325-4 28-9 46-18 65 3-30 3-60 3-90z" fill="url(#dawn)"/>
       <path class="hilt" d="M91 14h18v110H91zM66 126h68q5 0 5 5t-5 5H66q-5 0-5-5t5-5z"/>
+    </g>
+    <g id="sword-walter" transform="translate(120 590) rotate(-6)">
+      <ellipse class="lit" rx="112" ry="66" fill="url(#glow)"/>
+      <path class="wire" d="M-15-3c7-10 23-10 30 0M-78-2c-7-4-11-11-13-21M78-2c7-4 11-11 13-21"/>
+      <g class="lens"><circle cx="-46" cy="6" r="32"/><circle cx="46" cy="6" r="32"/></g>
+      <path class="lit" d="M-68-8a26 26 0 0 1 20-13c-9 6-15 15-17 26a26 26 0 0 1-3-13zM24-8a26 26 0 0 1 20-13c-9 6-15 15-17 26a26 26 0 0 1-3-13z" fill="#fff3d2"/>
     </g>
   </svg>
   <section id="savesBox" hidden>

@@ -236,6 +236,12 @@ fn AnimeClipTable2() {
 	chr_add_animeclip_table(0, "chrx100_m_mg_fish_hitting", "mg_fish_hitting");
 	chr_add_animeclip_table(0, "chrx100_m_mg_fish_result_st", "mg_fish_result_st");
 	chr_add_animeclip_table(0, "chrx100_m_mg_fish_result", "mg_fish_result");
+	SequelClips();
+	return;
+}
+
+// chr0118p2 has the ones for the moves from the 2nd Chapter.
+fn SequelClips() {
 	return;
 }
 

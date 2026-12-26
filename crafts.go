@@ -10,6 +10,8 @@ import (
 const (
 	swordStats   = 570 // Joshua's best weapon, the Dual Plovers. Their swords get the same stats
 	normalAttack = 62  // every fighter's normal attack has this ID
+	neverLearned = 200 // the highest level is 120
+	secondHit    = 9   // the kind of row that holds the second part of a craft
 )
 
 // craft is one of his rows in the table of crafts.
@@ -29,11 +31,14 @@ type craft struct {
 	stun        float32
 	delay, cost uint16
 	rank        uint16 // the symbol in the menu. A craft that does damage gets a letter for its power instead
+
+	later string      // its English name, if it is one from the 2nd Chapter
+	again [][4]uint32 // the effects of its second hit, if they are different. The power is the same
 }
 
 // The moves are the ones from the fight against him, with the strength of a party member's. An
-// effect starts with its kind: 12 damage, 35 burn, 37 mute, 45 delay, 47 impede, 86 to 89 less STR,
-// DEF, ATS and ADF, 93 less of everything, 94 removes buffs, 135 calls a helper and 221 takes the
+// effect starts with its kind: 12 damage, 15 damage that counts as arts, 32 freeze, 35 burn, 37 mute,
+// 45 delay, 47 impede, 86 to 90 less STR, DEF, ATS, ADF and SPD, 93 less of everything, 94 removes buffs, 135 calls a helper and 221 takes the
 // turn bonus. The first craft of everyone is his normal attack. The rest of its row comes from
 // Agate's.
 
@@ -46,6 +51,9 @@ type words struct {
 
 // addCrafts adds his crafts, which he knows from level 1, and his normal attack. names has the
 // names of the crafts in this language, from the script of the fight against him.
+//
+// Crafts from the 2nd Chapter are always there, because a save can have them. Only someone who comes
+// from there learns them. For the others they come at a level that nobody reaches.
 func (p *person) addCrafts(t *table, crafts []craft, names map[string]string, w words) error {
 	const (
 		size = 176
@@ -76,7 +84,7 @@ func (p *person) addCrafts(t *table, crafts []craft, names map[string]string, w 
 	le.PutUint16(attack[who:], uint16(p.id))
 	var more [][]byte
 	for i, c := range crafts {
-		if len(c.effects) > 0 && c.effects[0][0] == damage {
+		if c.hits() {
 			if c.rank, err = letter(t, c.effects[0][1]); err != nil {
 				return err
 			}
@@ -91,7 +99,10 @@ func (p *person) addCrafts(t *table, crafts []craft, names map[string]string, w 
 			more = append(more, attack)
 			continue
 		}
-		n := names[c.boss+" "+c.move]
+		n, learned := names[c.boss+" "+c.move], uint16(1)
+		if c.later != "" && p.more == "" {
+			n, learned = c.later, neverLearned
+		}
 		if n == "" {
 			return errUnknownGame
 		}
@@ -113,12 +124,30 @@ func (p *person) addCrafts(t *table, crafts []craft, names map[string]string, w 
 		le.PutUint32(r[stun:], math.Float32bits(c.stun))
 		le.PutUint16(r[delay:], c.delay)
 		le.PutUint16(r[cost:], c.cost)
-		le.PutUint16(r[level:], 1)
+		le.PutUint16(r[level:], learned)
 		le.PutUint16(r[order:], uint16(i-1))
 		le.PutUint16(r[rank:], c.rank)
 		le.PutUint64(r[move:], t.text(c.move))
 		le.PutUint64(r[name:], t.text(n))
 		le.PutUint64(r[help:], t.text("<C9>"+w.crafts[i-1]))
+		more = append(more, r)
+		if c.again == nil {
+			continue
+		}
+		// The second hit is a row with the same ID, as for Zin's Taunt. The menu shows it below the first.
+		r = bytes.Clone(r)
+		clear(r[effects:move])
+		r[kind] = secondHit
+		for k, e := range c.again {
+			for j, v := range e {
+				le.PutUint32(r[effects+16*k+4*j:], v)
+			}
+		}
+		le.PutUint32(r[effects+4:], c.effects[0][1])
+		le.PutUint32(r[stun:], math.Float32bits(c.stun))
+		le.PutUint16(r[rank:], c.rank)
+		le.PutUint64(r[name:], t.text("└ "+n))
+		le.PutUint64(r[help:], t.text("---\n---"))
 		more = append(more, r)
 	}
 	return t.add("SkillParam", size, more...)

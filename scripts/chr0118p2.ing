@@ -1,0 +1,58 @@
+prelude fn chr_add_animeclip_table = system[1,32](num, str, str, str = "", str = "") calls {
+};
+
+// What Loewe needs on top of chr0118p for his moves from the 2nd Chapter. The app takes the moves
+// themselves from the player's copy of that game.
+
+fn SequelClips() {
+	// 10 are loaded for a craft, 21 for the second S-Craft
+	chr_add_animeclip_table(10, "chr0118_m_btl_craft01b_01", "btl_craft01b_01");
+	chr_add_animeclip_table(10, "chr0118_m_btl_craft01b_01_2", "btl_craft01b_01_2");
+	chr_add_animeclip_table(10, "chr0118_m_btl_craft01b_02", "btl_craft01b_02");
+	chr_add_animeclip_table(10, "chr0118_m_btl_craft02b_01", "btl_craft02b_01");
+	chr_add_animeclip_table(10, "chr0118_m_btl_craft02b_01_2", "btl_craft02b_01_2");
+	chr_add_animeclip_table(10, "chr0118_m_btl_craft03b_01", "btl_craft03b_01");
+	chr_add_animeclip_table(10, "chr0118_m_btl_craft03b_02", "btl_craft03b_02");
+	chr_add_animeclip_table(10, "chr0118_m_btl_chain_01", "btl_chain_01");
+	chr_add_animeclip_table(10, "chr0118_m_btl_chain_01_2", "btl_chain_02");
+	chr_add_animeclip_table(21, "chr0118_m_btl_s_craft10_00", "btl_s_craft10_00");
+	chr_add_animeclip_table(21, "chr0118_m_btl_s_craft10_01", "btl_s_craft10_01");
+	chr_add_animeclip_table(21, "chr0118_m_btl_s_craft10_02", "btl_s_craft10_02");
+	chr_add_animeclip_table(21, "chr0118_m_btl_s_craft10_03", "btl_s_craft10_03");
+	chr_add_animeclip_table(21, "chr0118_m_btl_s_craft10_04", "btl_s_craft10_04");
+	chr_add_animeclip_table(21, "chr0118_m_btl_s_craft10_05", "btl_s_craft10_05");
+	chr_add_animeclip_table(21, "chr0118_m_btl_s_craft10_06", "btl_s_craft10_06");
+	chr_add_animeclip_table(21, "chr0118_m_btl_s_craft10_07", "btl_s_craft10_07");
+	return;
+}
+
+// The second S-Craft hides everyone else on the map for its first shot, before the game notes who can
+// be seen. The 1st Chapter then brings them back as hidden, and enemies who weren't in the fight stay
+// invisible. So the app puts this in place of that chr_set_flag(65532, 2). It only hides the others in
+// the fight, and AniBtlSCraftPreEnd shows those again.
+fn AniBtlHideForScene(arg0: num, arg1: num) {
+	btlcom.AniBtlHideOthers(0.0);
+	return;
+}
+
+// The moves call these. The 1st Chapter can't draw after-images.
+fn chr_activate_after_image(arg0: num, arg1: num, arg2: num, arg3: num, arg4: num) {
+	return;
+}
+
+fn chr_deactivate_after_image(arg0: num) {
+	return;
+}
+
+// They count his turns, for when he fights against the party there.
+fn AddCoolClone() {
+	return;
+}
+
+fn AddCoolBoost() {
+	return;
+}
+
+fn ResetCoolClone() {
+	return;
+}

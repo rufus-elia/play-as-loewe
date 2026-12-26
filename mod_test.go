@@ -150,7 +150,10 @@ func testTables(dir string) map[string][]byte {
 	items := makeTable(block{"ItemTableData", 232, [][]byte{row(232, map[int]uint32{0: 570, 4: 1, 0x18: 11 | 8<<8, 0x88: 395, 0x90: 245, 0xA4: 15, 0xAC: 10, 0xB8: 99, 0xBC: 50000}), row(232, map[int]uint32{0: 1116})}}, block{"Other", 8, [][]byte{row(8, nil)}})
 	r = blockAt(items, 0)
 	items = putTexts(items, []textRow{{r, 8, ""}, {r, 0x10, "DL"}, {r, 0xC8, "Dual Plovers"}, {r, 0xD0, "Two swords."}})
-	return map[string][]byte{dir + "t_name.tbl": names, dir + "t_status.tbl": stats, dir + "t_chrdata.tbl": camp, dir + "t_orbment.tbl": quartz, dir + "t_costume.tbl": covers, dir + "t_skill.tbl": skills, dir + "t_item.tbl": items}
+
+	calls := makeTable(block{"BTLVoiceTable", 88, [][]byte{row(88, map[int]uint32{0: 59035, 12: 22, 48: 1, 56: 1}), row(88, map[int]uint32{0: 59035, 12: 40, 48: 1, 56: 1}), row(88, map[int]uint32{0: 59035, 12: 15, 48: 1, 56: 1}),
+		row(88, map[int]uint32{0: 59035, 12: 16, 48: 1, 56: 1}), row(88, map[int]uint32{0: 59033, 12: 22})}})
+	return map[string][]byte{dir + "t_btl_voice.tbl": calls, dir + "t_name.tbl": names, dir + "t_status.tbl": stats, dir + "t_chrdata.tbl": camp, dir + "t_orbment.tbl": quartz, dir + "t_costume.tbl": covers, dir + "t_skill.tbl": skills, dir + "t_item.tbl": items}
 }
 
 // called lists the functions a script needs in others, with the most arguments it passes.
@@ -182,20 +185,23 @@ func testScripts(t *testing.T, dir string) map[string][]byte {
 		dir + "scena/system.dat":              testScript(map[string]int{"DebugProc": 0, "OnMapReinit": 0}),
 		dir + "ani/something_the_mod_ignores": []byte("x"),
 	}
-	shared := map[string]map[string]int{"common": {}, "btlcom": {}}
+	shared := map[string]map[string]int{"common": {}, "btlcom": {}, "sound_ani": {}}
 	for _, p := range people {
 		moves := own(p.part)
 		need := called(t, moves)
 		for _, f := range moves.funcs { // his new actions are not in the game
 			delete(need["this"], f.name)
 		}
-		need["this"]["AniFieldAttack"] = 1 // this one is, but empty
-		files[dir+"ani/"+p.base+".dat"] = testScript(need["this"])
 		for m := range shared {
 			for n, c := range need[m] {
 				shared[m][n] = max(shared[m][n], c)
 			}
 		}
+		if p.guest { // nothing of him is
+			continue
+		}
+		need["this"]["AniFieldAttack"] = 1 // this one is, but empty
+		files[dir+"ani/"+p.base+".dat"] = testScript(need["this"])
 		b, err := os.ReadFile("testdata/" + map[*person]string{&loewe: "boss", &richard: "boss_richard"}[p] + ".dat")
 		if err != nil {
 			t.Fatal(err)
@@ -298,7 +304,7 @@ func TestArchive(t *testing.T) {
 func TestBuild(t *testing.T) {
 	pac := testGame(t)
 	for _, wanted := range [][]string{{"loewe", "richard"}, {"loewe"}, {"richard"}, {}} {
-		b, err := buildMod(pac, wanted, nil)
+		b, err := buildMod(pac, wanted, nil, "", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -309,7 +315,7 @@ func TestBuild(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer a.close()
-		if len(a.files) != 2*(7+2+3+2)+8+1 {
+		if len(a.files) != 2*(7+2+3+4)+8+1 {
 			t.Errorf("%d files", len(a.files))
 		}
 		// The size of each picture has to be the one the menus expect.
@@ -325,11 +331,11 @@ func TestBuild(t *testing.T) {
 		if m, ok, err := readMark(path); !ok || err != nil || !slices.Equal(m.People, wanted) {
 			t.Error(m, ok, err)
 		}
-		if again, _ := buildMod(pac, wanted, nil); !bytes.Equal(again, b) {
+		if again, _ := buildMod(pac, wanted, nil, "", false); !bytes.Equal(again, b) {
 			t.Error("building twice gives different files")
 		}
 		for _, l := range []string{"_en", "_de"} {
-			checkBuilt(t, a, "table"+l+"/", "script"+l+"/", wanted)
+			checkBuilt(t, a, "table"+l+"/", "script"+l+"/", wanted, false)
 		}
 	}
 }
@@ -343,7 +349,7 @@ func find(rows [][]byte, id uint64, field int) []byte {
 	return nil
 }
 
-func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []string) {
+func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []string, later bool) {
 	open := func(file, block string, size, want int) (*table, [][]byte) {
 		b, err := a.read(tables + file)
 		if err != nil {
@@ -366,37 +372,54 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 		}
 		return strings.Join(out, ",")
 	}
-	names, rows := open("t_name.tbl", "NameTableData", 104, 4+3)
+	names, rows := open("t_name.tbl", "NameTableData", 104, 4+4)
+	look := "chr0118_c11"
+	if later {
+		look = "chr0118"
+	}
+	him, face, icon := "chr0108", "chr0108_face", "c0108" // Richard stands in for Walter
+	real := slices.Contains(wanted, "walter")
+	if real {
+		him, face, icon = "chr0120", "chr0120_face", "c0120"
+	}
 	for id, want := range map[uint64]string{
-		117:      "Loewe" + tables + ",chr0118_c11,chr0118p,chr0118p",
-		doubleID: "Loewe" + tables + ",chr0118_c11,chr0118p,chr0118p_e01", // his double has the same row, but its own stats and no place in the save
-		storyID:  "Loewe" + tables + ",chr0118,chr0118,npc",               // and the story keeps the one it knows
+		117:      "Loewe" + tables + "," + look + ",chr0118p,chr0118p",
+		doubleID: "Loewe" + tables + "," + look + ",chr0118p,chr0118p_e01", // his double has the same row, but its own stats and no place in the save
+		storyID:  "Loewe" + tables + ",chr0118,chr0118,npc",                // and the story keeps the one it knows
 		108:      "Colonel Richard,chr0108,chr0108,npc",
 		158:      "Richard,chr0108,chr0108p,chr0108p",
+		159:      "Walter," + him + ",chr0120p,chr0120p",
 	} {
 		r := find(rows, id, 0)
-		slot := map[uint64]uint64{117: 25, 158: 26}[id]
+		slot := map[uint64]uint64{117: 25, 158: 26, 159: 27}[id]
 		if r == nil || texts(names, r, 8, 16, 32, 64) != want || le.Uint64(r[56:]) != slot {
 			t.Error(id, r, want)
 		}
 	}
-	stats, rows := open("t_status.tbl", "StatusParam", 416, 3+3)
-	for i, want := range []string{"chr0118p,EM,chr0118_face,chr0118p,c0118_c11,Loewe" + tables, "", "chr0108p,EM,chr0108_face,chr0108p,c0108,Richard"} {
+	voice := uint32(7742)
+	if real {
+		voice = 59055
+		if r := find(rows, 159, 0); names.at(r, 24) != "chr0120_face" {
+			t.Error("his face", names.at(r, 24))
+		}
+	}
+	stats, rows := open("t_status.tbl", "StatusParam", 416, 3+4)
+	for i, want := range []string{"chr0118p,EM,chr0118_face,chr0118p,c0118_c11,Loewe" + tables, "", "chr0108p,EM,chr0108_face,chr0108p,c0108,Richard", "chr0120p,EM," + face + ",chr0120p," + icon + ",Walter"} {
 		r := rows[3+i]
 		if want == "" { // the double
-			if texts(stats, r, 0, 8, 0x18, 0x30, 0x38, 0x190) != "chr0118p_e01,M,chr0118_c11,chr0118p,chr0118p_e01,Loewe"+tables || r[0x10] != 0 {
+			if texts(stats, r, 0, 8, 0x18, 0x30, 0x38, 0x190) != "chr0118p_e01,M,"+look+",chr0118p,chr0118p_e01,Loewe"+tables || r[0x10] != 0 {
 				t.Error("his double")
 			}
 			continue
 		}
-		if texts(stats, r, 0, 8, 0x20, 0x38, 0x40, 0x190) != want || le.Uint32(r[0x48:]) != []uint32{59033, 0, 7742}[i] || le.Uint32(r[0xE4:]) != []uint32{230, 0, 225}[i] || r[0x10] != 0 {
+		if texts(stats, r, 0, 8, 0x20, 0x38, 0x40, 0x190) != want || le.Uint32(r[0x48:]) != []uint32{59033, 0, 7742, voice}[i] || le.Uint32(r[0xE4:]) != []uint32{230, 0, 225, 245}[i] || r[0x10] != 0 {
 			t.Error("stats", i, r)
 		}
 	}
-	_, camp := open("t_chrdata.tbl", "ChrDataParam", 64, 2+2)
-	_, quartz := open("t_orbment.tbl", "OrbmentSlotParam", 28, 12+12)
-	covers, cover := open("t_costume.tbl", "CostumeParam", 56, 4+2)
-	items, swords := open("t_item.tbl", "ItemTableData", 232, 2+2)
+	_, camp := open("t_chrdata.tbl", "ChrDataParam", 64, 2+3)
+	_, quartz := open("t_orbment.tbl", "OrbmentSlotParam", 28, 12+18)
+	covers, cover := open("t_costume.tbl", "CostumeParam", 56, 4+3)
+	items, swords := open("t_item.tbl", "ItemTableData", 232, 2+3)
 	for k, p := range people {
 		if le.Uint64(camp[2+k])&0xFFFF != p.id {
 			t.Error("menu row")
@@ -415,9 +438,10 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 			t.Error("sword", r, items.at(r, 0x10), items.at(r, 0xC8), items.at(r, 0xD0))
 		}
 	}
-	skills, rows := open("t_skill.tbl", "SkillParam", 176, 4+6+5)
-	checkCrafts(t, &loewe, skills, rows[4:10], scripts, []uint16{278, 279, 321, 0, 273})
-	checkCrafts(t, &richard, skills, rows[10:], scripts, []uint16{285, 278, 278, 273})
+	skills, rows := open("t_skill.tbl", "SkillParam", 176, 4+9+5+6)
+	checkCrafts(t, &loewe, later, skills, rows[4:13], scripts, []uint16{278, 279, 321, 0, 273, 285, 273})
+	checkCrafts(t, &richard, false, skills, rows[13:18], scripts, []uint16{285, 278, 278, 273})
+	checkCrafts(t, &walter, real, skills, rows[18:], scripts, []uint16{278, 285, 279, 278, 273})
 
 	script := func(n string) *script {
 		s, err := a.script(scripts + n)
@@ -430,7 +454,7 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 	if system.find("ComeAlong") < 0 || system.find("OnMapReinit") < 0 {
 		t.Error("wrong hook")
 	}
-	for f, k := range map[string]string{"LoeweWanted": "loewe", "RichardWanted": "richard"} {
+	for f, k := range map[string]string{"LoeweWanted": "loewe", "RichardWanted": "richard", "WalterWanted": "walter"} {
 		d, err := system.describe(system.find(f))
 		want := " 0\n"
 		if slices.Contains(wanted, k) {
@@ -439,6 +463,9 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 		if err != nil || !strings.Contains(d, want) || strings.Contains(d, "90") {
 			t.Error(f, d, err)
 		}
+	}
+	if d, err := system.describe(system.find("LoeweIsLater")); err != nil || strings.Contains(d, " 1\n") != later || strings.Contains(d, "90") {
+		t.Error(d, err)
 	}
 	if err := onlyReturns(system, "DebugProc"); err == nil {
 		t.Error("the hook does nothing")
@@ -462,16 +489,28 @@ func checkBuilt(t *testing.T, a *archive, tables, scripts string, wanted []strin
 	}
 }
 
-func checkCrafts(t *testing.T, p *person, skills *table, rows [][]byte, scripts string, letters []uint16) {
+func checkCrafts(t *testing.T, p *person, later bool, skills *table, rows [][]byte, scripts string, letters []uint16) {
 	if r := rows[0]; le.Uint32(r) != 62|uint32(p.id)<<16 || skills.at(r, 144) != "AniBtlAttack" || le.Uint32(r[52:]) != 100 || le.Uint32(r[128:]) != math.Float32bits(100) || le.Uint16(r[134:]) != 100 || le.Uint16(r[136:]) != 0 {
 		t.Error("normal attack", r)
 	}
 	ids := map[uint16]bool{}
-	for i, r := range rows[1:] {
+	first := rows[1:]
+	if p == &loewe { // the second hit comes right after the first, and has everything else from it
+		second := rows[7]
+		first = slices.Concat(rows[1:7], rows[8:])
+		if a := rows[6]; !bytes.Equal(second[:16], a[:16]) || second[16] != 9 || !bytes.Equal(second[24:48], a[24:48]) || le.Uint32(second[48:]) != 12 || le.Uint32(second[52:]) != 150 || le.Uint32(second[64:]) != 86 ||
+			le.Uint16(second[136:]) != 0 || skills.at(second, 144) != "AniBtlChain1" || !strings.HasPrefix(skills.at(second, 152), "└ Regulus Raid") {
+			t.Error("second hit", second)
+		}
+	}
+	for i, r := range first {
 		c := p.crafts[1+i]
-		id := le.Uint16(r)
-		if ids[id] || id != c.id || uint64(le.Uint16(r[2:])) != p.id || r[16] != c.kind || le.Uint16(r[138:]) != 1 || le.Uint16(r[136:]) != c.cost ||
-			skills.at(r, 8) != c.flags || skills.at(r, 144) != c.move || !strings.HasSuffix(skills.at(r, 152), scripts) || !strings.HasPrefix(skills.at(r, 168), "<C9>") {
+		id, level, name := le.Uint16(r), uint16(1), scripts
+		if c.later != "" && !later {
+			level, name = 200, c.later
+		}
+		if ids[id] || id != c.id || uint64(le.Uint16(r[2:])) != p.id || r[16] != c.kind || le.Uint16(r[138:]) != level || le.Uint16(r[136:]) != c.cost ||
+			skills.at(r, 8) != c.flags || skills.at(r, 144) != c.move || !strings.HasSuffix(skills.at(r, 152), name) || !strings.HasPrefix(skills.at(r, 168), "<C9>") {
 			t.Error("craft", i, r, skills.at(r, 8), skills.at(r, 144), skills.at(r, 152), skills.at(r, 168))
 		}
 		for k := 0; k < 5; k++ { // nothing may be left of the craft it was made from
@@ -524,6 +563,10 @@ func TestRefuses(t *testing.T) {
 	}{
 		"save slot 26 used":     {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 26)},
 		"Richard is gone":       {"table_en.pac", word("table_en/t_name.tbl", nameRow+3*104, 9)},
+		"save slot 27 used":     {"table_en.pac", word("table_en/t_name.tbl", nameRow+56, 27)},
+		"Walter's ID is used":   {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 159)},
+		"Walter's crafts exist": {"table_en.pac", word("table_en/t_skill.tbl", blockAt(testTables("")["t_skill.tbl"], 0)+3*176, 12003|5<<16)},
+		"his gloves exist":      {"table_en.pac", word("table_en/t_item.tbl", blockAt(testTables("")["t_item.tbl"], 0)+232, 952)},
 		"his new ID is used":    {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, 158)},
 		"the story ID is used":  {"table_en.pac", word("table_en/t_name.tbl", nameRow+208, storyID)},
 		"no scene":              {"script_de.pac", func(f map[string][]byte) { delete(f, "script_de/"+sceneOfLoewe) }},
@@ -573,7 +616,7 @@ func TestRefuses(t *testing.T) {
 	} {
 		pac := testGame(t)
 		change(t, pac, c.pac, c.fn)
-		if _, err := buildMod(pac, []string{"loewe"}, nil); err == nil {
+		if _, err := buildMod(pac, []string{"loewe"}, nil, "", false); err == nil {
 			t.Error("did not notice:", what)
 		}
 	}
@@ -894,11 +937,68 @@ func TestServer(t *testing.T) {
 	if w := do("POST", "/api/path", "t", a.host, `{"game":"/nowhere"}`); w.Code != 400 {
 		t.Error(w.Code)
 	}
-	if w := do("GET", "/", "", a.host, ""); !strings.Contains(w.Body.String(), "<title>Play as Loewe and Richard</title>") {
+	if w := do("GET", "/", "", a.host, ""); !strings.Contains(w.Body.String(), "<title>Play as Loewe, Richard and Walter</title>") {
 		t.Error("no window")
 	}
 	if w := do("GET", "/shot?t=t&slot=../x", "", a.host, ""); w.Code != http.StatusForbidden {
 		t.Error(w.Code)
+	}
+}
+
+func TestBonus(t *testing.T) {
+	a, pac, _ := testApp(t)
+	row := func(name string) []byte {
+		m, err := openArchive(filepath.Join(pac, modFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.close()
+		b, _ := m.read("table_en/t_status.tbl")
+		tb, _ := openTable(b)
+		rows, _ := tb.rows("StatusParam", 416)
+		for _, r := range rows {
+			if tb.at(r, 0) == name {
+				return r
+			}
+		}
+		t.Fatal(name)
+		return nil
+	}
+	if err := a.install(); err != nil {
+		t.Fatal(err)
+	}
+	plain := map[string][]byte{}
+	for _, n := range []string{"chr0118p", "chr0118p_e01", "chr0108p"} {
+		plain[n] = bytes.Clone(row(n))
+	}
+	give := map[string]int{"HP": 1000, "STR": 501, "DEF": 302, "ATS": 203, "ADF": 104, "SPD": 55, "ACC": 36, "CRT": 27, "EVA": 18, "AEV": 9}
+	if err := a.setCrafts(edits{"richard.stats": give, "loewe.stats": {"STR": 7, "HP": 0}}); err != nil {
+		t.Fatal(err)
+	}
+	for n, bonus := range map[string]map[string]int{"chr0108p": give, "chr0118p": {"STR": 7}, "chr0118p_e01": {"STR": 7}} {
+		want := plain[n]
+		for i, at := range map[string]int{"HP": 0xE4, "STR": 0xF8, "DEF": 0x100, "ATS": 0x108, "ADF": 0x110, "SPD": 0x118, "ACC": 0x140, "CRT": 0x148, "EVA": 0x144, "AEV": 0x13C} {
+			le.PutUint32(want[at:], le.Uint32(want[at:])+uint32(bonus[i]))
+		}
+		if !bytes.Equal(row(n)[0x50:0x190], want[0x50:0x190]) { // the texts around it may move
+			t.Error(n)
+		}
+	}
+	s := a.state()
+	if f := s.People[1].Stats.Fields; s.Stale || len(f) != 10 || f[1].Value != 501 || f[1].Orig != 0 || s.People[0].Stats.Fields[1].Value != 7 {
+		t.Errorf("%+v", s.People)
+	}
+	b, _ := os.ReadFile(filepath.Join(a.dir, "settings.json"))
+	if strings.Contains(string(b), `"HP": 0`) || !strings.Contains(string(b), `"AEV": 9`) {
+		t.Error(string(b))
+	}
+	for _, bad := range []edits{{"loewe.stats": {"STR": -1}}, {"loewe.stats": {"STR": 10000}}, {"loewe.stats": {"HP": 100000}}, {"loewe.stats": {"SPD": 1000}}, {"loewe.stats": {"EP": 1}}, {"joshua.stats": {"HP": 1}}} {
+		if a.setCrafts(bad) == nil {
+			t.Error("accepted", bad)
+		}
+	}
+	if err := a.setCrafts(edits{}); err != nil || !bytes.Equal(row("chr0108p")[0xE4:0x150], func() []byte { a.install(); return row("chr0108p")[0xE4:0x150] }()) || le.Uint32(row("chr0108p")[0xE4:]) != 225 {
+		t.Error("not back to normal", err)
 	}
 }
 
@@ -949,10 +1049,10 @@ func TestEdits(t *testing.T) {
 	if r = craftRow(4); le.Uint32(r[52:]) != 349 || le.Uint16(r[142:]) != 278 {
 		t.Error("the letter doesn't fit the power", r)
 	}
-	if r = craftRow(5); le.Uint32(r) != 62|158<<16 || le.Uint32(r[52:]) != 90 || math.Float32frombits(le.Uint32(r[36:])) != 5 {
+	if r = craftRow(8); le.Uint32(r) != 62|158<<16 || le.Uint32(r[52:]) != 90 || math.Float32frombits(le.Uint32(r[36:])) != 5 {
 		t.Error("Richard's normal attack", r)
 	}
-	if r = craftRow(7); le.Uint32(r[64:]) != 93 || le.Uint32(r[76:]) != 3 {
+	if r = craftRow(10); le.Uint32(r[64:]) != 93 || le.Uint32(r[76:]) != 3 {
 		t.Error("Richard's craft", r)
 	}
 	if loewe.crafts[1].effects[0][1] != 225 || loewe.crafts[1].cost != 40 || loewe.crafts[0].effects[0][1] != 100 || richard.crafts[2].effects[1][3] != 2 {
@@ -1002,7 +1102,7 @@ func TestRealGame(t *testing.T) {
 		t.Skip("PLAYASLOEWE_GAME is not set")
 	}
 	for _, wanted := range [][]string{{"loewe", "richard"}, {}} {
-		b, err := buildMod(pac, wanted, nil)
+		b, err := buildMod(pac, wanted, nil, "", false)
 		if err != nil {
 			t.Fatal(err)
 		}

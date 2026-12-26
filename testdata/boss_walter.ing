@@ -1,0 +1,23 @@
+prelude fn btl_ai_skill = system[13,33](num, str, num, num, str, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, str, str, str) calls {
+};
+
+// A stand-in for the script of the fight against Walter in the 2nd Chapter. The tests put it into their tiny game.
+
+fn SkillTable() {
+	btl_ai_skill(1001, "BEC", 2, 0, "C", 257, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft01", "Infinity Combo", "");
+	btl_ai_skill(1002, "BEC", 2, 0, "C", 277, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft02", "Laser Bullet", "");
+	btl_ai_skill(1003, "BEC", 2, 0, "C", 277, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft03", "Sonic Shot", "");
+	btl_ai_skill(1004, "BEC", 2, 0, "C", 257, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft04", "Zero Impact", "");
+	btl_ai_skill(1007, "BECI", 3, 0, "C", 277, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlSCraft00", "Ultimate Blow", "");
+	return;
+}

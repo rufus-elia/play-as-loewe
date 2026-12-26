@@ -29,8 +29,8 @@ var uiFiles embed.FS
 var version = "development build"
 
 const (
-	appName    = "Play as Loewe and Richard"
-	firstName  = "Play as Loewe" // what it was called before Richard
+	appName    = "Play as Loewe and Richard" // in the archive. The window has all three names
+	firstName  = "Play as Loewe"             // and before Richard
 	gameFolder = "Trails in the Sky 1st Chapter"
 )
 
@@ -39,6 +39,7 @@ type config struct {
 	SavesPath string   `json:"savesPath,omitempty"`
 	Away      []string `json:"away,omitempty"` // who should not join
 	Crafts    edits    `json:"crafts,omitempty"`
+	Sequel    bool     `json:"sequel,omitempty"` // Loewe as he is in the 2nd Chapter
 }
 
 type app struct {
@@ -86,12 +87,8 @@ func pacDirOf(p string) string {
 
 var libPath = regexp.MustCompile(`"path"\s+"([^"]+)"`)
 
-func (a *app) findGame() string {
-	for _, p := range []string{os.Getenv("PLAYASLOEWE_GAME"), a.cfg.GamePath} {
-		if d := pacDirOf(p); d != "" {
-			return d
-		}
-	}
+// steamLibraries returns the folders where Steam keeps games.
+func steamLibraries() []string {
 	roots := steamRoots()
 	for _, r := range append([]string(nil), roots...) {
 		b, err := os.ReadFile(filepath.Join(r, "steamapps", "libraryfolders.vdf"))
@@ -102,7 +99,16 @@ func (a *app) findGame() string {
 			roots = append(roots, strings.ReplaceAll(m[1], `\\`, `\`))
 		}
 	}
-	for _, r := range roots {
+	return roots
+}
+
+func (a *app) findGame() string {
+	for _, p := range []string{os.Getenv("PLAYASLOEWE_GAME"), a.cfg.GamePath} {
+		if d := pacDirOf(p); d != "" {
+			return d
+		}
+	}
+	for _, r := range steamLibraries() {
 		if d := pacDirOf(filepath.Join(r, "steamapps", "common", gameFolder)); d != "" {
 			return d
 		}
@@ -132,6 +138,23 @@ func savesDirOf(p string) string {
 	return ""
 }
 
+// findSequel returns the archives of the 2nd Chapter, which is next to the 1st or in another Steam library.
+func (a *app) findSequel() string {
+	if d := sequelDirOf(os.Getenv("PLAYASLOEWE_SEQUEL")); d != "" {
+		return d
+	}
+	places := []string{filepath.Join(a.findGame(), "..", "..", "..", sequelFolder)}
+	for _, r := range steamLibraries() {
+		places = append(places, filepath.Join(r, "steamapps", "common", sequelFolder))
+	}
+	for _, p := range places {
+		if d := sequelDirOf(p); d != "" {
+			return d
+		}
+	}
+	return ""
+}
+
 func (a *app) findSaves() string {
 	home, _ := os.UserHomeDir()
 	for _, p := range []string{os.Getenv("PLAYASLOEWE_SAVES"), a.cfg.SavesPath, savedGames(), filepath.Join(home, "Saved Games")} {
@@ -152,16 +175,29 @@ func (a *app) expected(pac string, wanted []string) ([]byte, error) {
 			}
 		}
 	}
+	sequel := ""
+	if a.cfg.Sequel || hasGuest(wanted) {
+		if sequel = a.findSequel(); sequel == "" {
+			return nil, errNoSequel
+		}
+		names := slices.Clone(sequelFiles)
+		for _, l := range languages {
+			names = append(names, "table"+l, "script"+l)
+		}
+		for _, n := range names {
+			if st, err := os.Stat(filepath.Join(sequel, n+".pac")); err == nil {
+				fmt.Fprintf(&stamp, "%s %x %x\n", n, st.ModTime().UnixNano(), st.Size())
+			}
+		}
+	}
 	e, _ := json.Marshal(a.cfg.Crafts)
-	fmt.Fprintf(&stamp, "%s\n%s", pac, e)
+	fmt.Fprintf(&stamp, "%s\n%s %t\n%s", pac, sequel, a.cfg.Sequel, e)
 	who := strings.Join(wanted, ",")
 	if c, ok := a.built[who]; ok && c.stamp == stamp.String() {
 		return c.b, c.err
 	}
-	b, err := buildMod(pac, wanted, a.cfg.Crafts)
-	if a.built == nil {
-		a.built = map[string]build{}
-	}
+	b, err := buildMod(pac, wanted, a.cfg.Crafts, sequel, a.cfg.Sequel)
+	a.built = map[string]build{}                                           // one is enough: they can be over 100 MB
 	if err == nil || !errors.Is(err, fs.ErrPermission) && !isLocked(err) { // those can pass
 		a.built[who] = build{stamp.String(), b, err}
 	}
@@ -194,23 +230,37 @@ type state struct {
 	File    string `json:"file"`
 
 	People []personInfo `json:"people"`
+	Sequel sequelInfo   `json:"sequel"`
 
 	Saves  []saveInfo `json:"saves"`  // the ones someone is in
 	Unread int        `json:"unread"` // how many could not be read
+}
+
+// sequelInfo is about the 2nd Chapter, and the Loewe from there.
+type sequelInfo struct {
+	Found bool `json:"found"` // the 2nd Chapter is on this PC
+	On    bool `json:"on"`
 }
 
 type personInfo struct {
 	ID     string      `json:"id"`
 	Name   string      `json:"name"`
 	Joins  bool        `json:"joins"`
+	Guest  bool        `json:"guest"` // he needs the 2nd Chapter
+	Stats  craftInfo   `json:"stats"` // the bonuses the player gives him
 	Crafts []craftInfo `json:"crafts"`
 }
 
-// chosen returns who the player wants in the party.
+// hasGuest says if someone is among them who is only in the 2nd Chapter.
+func hasGuest(who []string) bool {
+	return slices.ContainsFunc(people, func(p *person) bool { return p.guest && slices.Contains(who, p.key) })
+}
+
+// chosen returns who the player wants in the party. Without the 2nd Chapter, nobody can come from there.
 func (a *app) chosen() []string {
-	out := []string{}
+	out, found := []string{}, a.findSequel() != ""
 	for _, p := range people {
-		if !slices.Contains(a.cfg.Away, p.key) {
+		if !slices.Contains(a.cfg.Away, p.key) && (found || !p.guest) {
 			out = append(out, p.key)
 		}
 	}
@@ -241,11 +291,12 @@ func (a *app) state() state {
 	if s.Saves == nil {
 		s.Saves = []saveInfo{}
 	}
+	s.Sequel = sequelInfo{a.findSequel() != "", a.cfg.Sequel}
 	s.File = filepath.Join(pac, modFile)
 	m, mine, err := readMark(s.File)
 	wanted := a.wanted(m, mine)
 	for _, p := range people {
-		s.People = append(s.People, personInfo{p.key, p.name, slices.Contains(wanted, p.key), a.cfg.Crafts.info(p)})
+		s.People = append(s.People, personInfo{p.key, p.name, slices.Contains(wanted, p.key), p.guest, a.cfg.Crafts.stats(p), a.cfg.Crafts.info(p)})
 	}
 	if pac == "" {
 		s.File = ""
@@ -299,31 +350,73 @@ func (a *app) setWho(who []string) error {
 			return errors.New("the app doesn't know one of them")
 		}
 	}
-	before := a.cfg.Away
+	if hasGuest(who) && a.findSequel() == "" {
+		return errNoSequel
+	}
+	away, sequel := a.cfg.Away, a.cfg.Sequel
+	if m, mine, _ := readMark(filepath.Join(a.findGame(), modFile)); a.findSequel() == "" && (hasGuest(a.wanted(m, mine)) || !slices.Contains(who, "loewe")) {
+		a.cfg.Sequel = false // else neither could go, because the other one still needs the 2nd Chapter
+	}
 	a.cfg.Away = nil
 	for _, p := range people {
 		if !slices.Contains(who, p.key) {
 			a.cfg.Away = append(a.cfg.Away, p.key)
 		}
 	}
-	pac := a.findGame()
-	file := filepath.Join(pac, modFile)
-	var err error
-	if _, mine, _ := readMark(file); pac != "" && mine {
-		if gameRunning() {
-			err = errRunning
-		} else {
-			var b []byte
-			if b, err = a.expected(pac, a.chosen()); err == nil {
-				err = writeFile(file, b)
-			}
-		}
-	}
+	err := a.replace(a.chosen())
 	if err != nil {
-		a.cfg.Away = before
+		a.cfg.Away, a.cfg.Sequel = away, sequel
 		return err
 	}
 	return a.saveSettings()
+}
+
+// setSequel chooses between Loewe as he is in the 1st and in the 2nd Chapter, in the same way.
+// Without the 2nd Chapter, those who are only there leave with that version of him.
+func (a *app) setSequel(on bool) error {
+	if on && a.findSequel() == "" {
+		return errNoSequel
+	}
+	away, before := a.cfg.Away, a.cfg.Sequel
+	a.cfg.Sequel = on
+	m, mine, _ := readMark(filepath.Join(a.findGame(), modFile))
+	wanted := a.wanted(m, mine)
+	if a.findSequel() == "" && hasGuest(wanted) {
+		a.cfg.Away = slices.Clone(away)
+		wanted = slices.DeleteFunc(wanted, func(k string) bool {
+			guest := known(k).guest
+			if guest && !slices.Contains(away, k) {
+				a.cfg.Away = append(a.cfg.Away, k)
+			}
+			return guest
+		})
+	}
+	err := a.replace(wanted)
+	if err == nil && !mine { // find out now if it can't be made
+		_, err = a.expected(a.findGame(), a.chosen())
+	}
+	if err != nil {
+		a.cfg.Away, a.cfg.Sequel = away, before
+		return err
+	}
+	return a.saveSettings()
+}
+
+// replace writes the archive again after a change in the settings, if it is there.
+func (a *app) replace(wanted []string) error {
+	pac := a.findGame()
+	file := filepath.Join(pac, modFile)
+	if _, mine, _ := readMark(file); pac == "" || !mine {
+		return nil
+	}
+	if gameRunning() {
+		return errRunning
+	}
+	b, err := a.expected(pac, wanted)
+	if err != nil {
+		return err
+	}
+	return writeFile(file, b)
 }
 
 // setCrafts keeps new numbers for the crafts, and puts them into the game if the archive is there.
@@ -405,6 +498,13 @@ func (a *app) routes() http.Handler {
 			return errors.New("the app didn't understand who should join")
 		}
 		return a.setWho(b.Who)
+	}))
+	m.HandleFunc("POST /api/sequel", a.api(func(r *http.Request) error {
+		var b struct{ On *bool }
+		if json.NewDecoder(r.Body).Decode(&b) != nil || b.On == nil {
+			return errors.New("the app didn't understand which Loewe to use")
+		}
+		return a.setSequel(*b.On)
 	}))
 	m.HandleFunc("POST /api/remove", a.api(func(*http.Request) error { return a.remove() }))
 	m.HandleFunc("POST /api/crafts", a.api(func(r *http.Request) error {

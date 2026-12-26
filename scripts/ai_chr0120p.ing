@@ -1,0 +1,14 @@
+prelude fn btl_ai_algo = system[13,34](num, str, num, num, num, num, num, num, num, num) calls {
+};
+
+// Walter as a party member. His crafts are in the table of crafts, like those of the others.
+
+fn SkillTable() {
+	return;
+}
+
+// Only used if the game ever makes him act by himself. The other party members have the same.
+fn Routine00() {
+	btl_ai_algo(62, "", 100, 255, 0, 0, 0, 0, 0, 0);
+	return;
+}

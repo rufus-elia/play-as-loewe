@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -322,7 +322,10 @@ func (s *script) describe(index int) (string, error) {
 // link returns base with the functions of add in it. A function of add replaces the one in base
 // with the same name. Game commands that both declare must match, since add was compiled against
 // them. Nothing in base moves.
-func link(base, add *script) ([]byte, error) {
+func link(base, add *script) ([]byte, error) { return linkPart(base, add, len(add.funcs)) }
+
+// linkPart does this with the first n functions of add. The others only stand for ones in base.
+func linkPart(base, add *script, n int) ([]byte, error) {
 	out := bytes.Clone(base.b)
 	for len(out)%4 != 0 {
 		out = append(out, 0)
@@ -335,6 +338,13 @@ func link(base, add *script) ([]byte, error) {
 	fnTo, used := make([]int, len(add.funcs)), make([]bool, len(add.funcs))
 	for i, f := range add.funcs {
 		j := base.find(f.name)
+		if i >= n {
+			if j < 0 {
+				return nil, errFormat
+			}
+			fnTo[i] = j
+			continue
+		}
 		if j >= 0 && f.flags&isCommand != 0 {
 			a, err := base.describe(j)
 			if err != nil {
@@ -457,6 +467,12 @@ next:
 	}
 
 	// The lists of functions and globals go to the end, because they grew.
+	out = writeLists(out, funcs, globals)
+	return out, checkLink(base, add, n, out)
+}
+
+// writeLists puts the lists of functions and globals at the end of a script.
+func writeLists(out []byte, funcs []function, globals []global) []byte {
 	for len(out)%4 != 0 {
 		out = append(out, 0)
 	}
@@ -477,11 +493,11 @@ next:
 	for _, g := range globals {
 		out = le.AppendUint32(le.AppendUint32(out, g.val), g.kind)
 	}
-	return out, checkLink(base, add, out)
+	return out
 }
 
 // checkLink reads a linked script back, and compares every function with where it came from.
-func checkLink(base, add *script, linked []byte) error {
+func checkLink(base, add *script, n int, linked []byte) error {
 	broken := errors.New("internal check failed: the scripts did not link correctly")
 	s, err := openScript(linked)
 	if err != nil {
@@ -489,7 +505,7 @@ func checkLink(base, add *script, linked []byte) error {
 	}
 	for i, f := range s.funcs {
 		from, k := base, i
-		if j := add.find(f.name); j >= 0 && (add.funcs[j].flags&isCommand == 0 || base.find(f.name) < 0) && s.find(f.name) == i {
+		if j := add.find(f.name); j >= 0 && j < n && (add.funcs[j].flags&isCommand == 0 || base.find(f.name) < 0) && s.find(f.name) == i {
 			from, k = add, j
 		}
 		a, err := s.describe(i)
@@ -542,10 +558,14 @@ func (s *script) argCounts(name string) (least, most int, ok bool) {
 }
 
 // checkCalls makes sure that everything the functions of add call in other scripts exists there
-// and takes that many arguments. "this" is the linked script itself.
-func checkCalls(add *script, modules map[string]*script) error {
+// and takes that many arguments. "this" is the linked script itself. With names, it only looks at the
+// functions with those.
+func checkCalls(add *script, modules map[string]*script, names ...string) error {
 	bad := map[string]bool{}
-	for i := range add.funcs {
+	for i, f := range add.funcs {
+		if len(names) > 0 && !slices.Contains(names, f.name) {
+			continue
+		}
 		ops, err := add.ops(i)
 		if err != nil {
 			return err
@@ -569,12 +589,12 @@ func checkCalls(add *script, modules map[string]*script) error {
 	if len(bad) == 0 {
 		return nil
 	}
-	var names []string
+	var missing []string
 	for n := range bad {
-		names = append(names, n)
+		missing = append(missing, n)
 	}
-	sort.Strings(names)
-	return errors.New("these actions are missing from the game's scripts, or changed: " + strings.Join(names, ", "))
+	slices.Sort(missing)
+	return errors.New("these actions are missing from the game's scripts, or changed: " + strings.Join(missing, ", "))
 }
 
 // retext replaces texts that a script pushes or lists, by what swap returns for them.

@@ -39,7 +39,7 @@ jobs:
           trap 'kill %1' EXIT
           sleep 3
           url=$(tr -d '\r\n' < url.txt)
-          curl -fsS "${url%%#*}" | grep -q "<title>Play as Loewe and Richard</title>"
+          curl -fsS "${url%%#*}" | grep -q "<title>Play as Loewe, Richard and Walter</title>"
           curl -fsS -H "X-Token: ${url##*#}" "${url%%#*}api/state" | grep -q '"appVersion"'
 
       - name: Build

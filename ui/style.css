@@ -30,15 +30,20 @@ main>section,#people{grid-column:1}
 .say h2{font-size:42px;line-height:1.05}
 .say p{margin:14px 0 22px;font-size:19px;color:#d5d6e2;max-width:56ch}
 .say .actions button{font-size:18px;padding:9px 20px}
-.swords{grid-column:2;grid-row:1/20;position:sticky;top:0;align-self:start;width:240px;height:min(560px,calc(100vh - 150px))}
+.swords{grid-column:2;grid-row:1/20;position:sticky;top:0;align-self:start;width:240px;height:min(620px,calc(100vh - 150px))}
 .steel{fill:#3a4778}.edge{fill:#4a5990}.hilt{fill:#8790b8;transition:fill 1s}
 .lit{opacity:0;transition:opacity 1.2s}
 .in .lit{opacity:1}.in .hilt{fill:#dfe3ee}
+.wire,.lens{fill:none;stroke:#8790b8;stroke-width:5;stroke-linecap:round;transition:stroke 1s}.lens{fill:#26315c}
+.in .wire,.in .lens{stroke:#e7a864}.in .lens{fill:url(#lens)}
 .soon .lit{opacity:.35}
 #savesBox,.person{margin-top:44px}
 #savesBox p,.person>p{margin-top:6px;color:var(--dim);max-width:62ch}
 #who{display:flex;flex-wrap:wrap;gap:6px 34px;margin:0 0 20px}
+.say #needs{margin:-12px 0 22px;font-size:17px;color:var(--dim)}
 .person h3{font-size:26px}
+.version{margin-top:16px}.version p{margin:2px 0 4px 58px;color:var(--dim);max-width:56ch}
+.version .switch{white-space:normal;text-align:left}.version .switch i{flex:none}
 .crafts{margin-top:12px;border-top:1px solid var(--line)}
 .switch{display:flex;align-items:center;gap:12px;font-size:19px;background:none;border-color:transparent;padding:4px 0}
 .switch:hover:not(:disabled){border-color:transparent;color:var(--brass)}

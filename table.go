@@ -53,6 +53,16 @@ func (t *table) text(s string) uint64 {
 	return o
 }
 
+// data adds a list of numbers and returns its position.
+func (t *table) data(b []byte) uint64 {
+	for len(t.b)%4 != 0 {
+		t.b = append(t.b, 0)
+	}
+	o := uint64(len(t.b))
+	t.b = append(t.b, b...)
+	return o
+}
+
 // add moves a block to the end of the table and puts more rows after it.
 func (t *table) add(name string, size int, more ...[]byte) error {
 	h, err := t.block(name, size)

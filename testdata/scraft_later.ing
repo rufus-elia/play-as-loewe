@@ -1,0 +1,11 @@
+prelude fn chr_set_flag = system[1,2](num, num) calls {
+};
+
+// A stand-in for the start of his second S-Craft. The tests look at how the app changes it.
+
+fn AniBtlSCraft10() {
+	chr_set_flag(65515, 2);
+	chr_set_flag(65532, 2);
+	chr_set_flag(65534, 16);
+	return;
+}

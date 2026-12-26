@@ -6,6 +6,8 @@ prelude fn chr_status_clear_craft = system[24,1](num) calls {
 };
 prelude fn chr_status_get = return system[24,21](num, num) calls {
 };
+prelude fn chr_status_get_quartz_slot_level = return system[24,15](num, num) calls {
+};
 prelude fn chr_status_reset_equip = system[24,9](num, num) calls {
 };
 prelude fn chr_status_reset_quartz = system[24,12](num, num) calls {
@@ -43,12 +45,12 @@ prelude fn party_set_leader = system[12,3](num, num = -1) calls {
 prelude fn party_get_current = return system[12,24]() calls {
 };
 
-// Loewe and Richard join and leave the party with the story.
+// Loewe, Richard and Walter join and leave the party with the story.
 //
 // The app links this into the player's own copy of scena/system. The game runs
 // DebugProc at the end of every map load, and its own version is empty.
 //
-// 117 is Loewe and 158 is Richard. 950 and 951 are their swords.
+// 117 is Loewe, 158 is Richard and 159 is Walter. 950 to 952 are their weapons.
 
 // The app puts a 1 here if the player wants him in the party, and a 0 if not.
 fn LoeweWanted() {
@@ -57,6 +59,15 @@ fn LoeweWanted() {
 
 fn RichardWanted() {
 	return 90158;
+}
+
+fn WalterWanted() {
+	return 90159;
+}
+
+// 1 if Loewe is the one from the 2nd Chapter, who knows two more crafts.
+fn LoeweIsLater() {
+	return 90002;
 }
 
 fn DebugProc() {
@@ -70,17 +81,23 @@ fn DebugProc() {
 	if !RichardWanted() {
 		GoHome(158, 951);
 	}
+	if !WalterWanted() {
+		GoHome(159, 952);
+	}
 	if party_get_current() == 0 {
 		var var1 = FreePlaces();
 		if LoeweWanted() {
 			var1 = var1 - ComeAlong(117, 950, var1);
 		}
 		if RichardWanted() {
-			ComeAlong(158, 951, var1);
+			var1 = var1 - ComeAlong(158, 951, var1);
+		}
+		if WalterWanted() {
+			ComeAlong(159, 952, var1);
 		}
 	}
 	if WhoIsHere() != var0 {
-		party_apply_charas(32); // once for both: this loads and places them
+		party_apply_charas(32); // once for all: this loads and places them
 	}
 	return;
 }
@@ -93,10 +110,13 @@ fn WhoIsHere() {
 	if party_is_join(158) {
 		var0 = var0 + 2;
 	}
+	if party_is_join(159) {
+		var0 = var0 + 4;
+	}
 	return var0;
 }
 
-// How many of the two fit in. Four can fight at once. They only come along with Estelle or
+// How many of them fit in. Four can fight at once. They only come along with Estelle or
 // Joshua, and never when the story puts guests in the party.
 fn FreePlaces() {
 	var var0 = party_get_chr_count();
@@ -105,7 +125,7 @@ fn FreePlaces() {
 	var var3 = 0;
 	while var1 < var0 {
 		var var4 = party_get_chrid(var1);
-		if var4 != 117 && var4 != 158 {
+		if var4 != 117 && var4 != 158 && var4 != 159 {
 			if party_check_flag(var4, 1) || party_check_flag(var4, 512) || party_check_flag(var4, 1024) {
 				return 0;
 			}
@@ -146,12 +166,18 @@ fn ComeAlong(arg0: num, arg1: num, arg2: num) {
 }
 
 // Gives him his sword, unless he wears it or it is in the inventory, and teaches him the crafts
-// he doesn't know yet. Someone who joined before the app had those gets them here too.
+// he doesn't know yet. Someone who joined before the app had those gets them here too. Then the
+// game has to work out his stats again, because the save keeps the old ones when the player gives
+// him a bonus in the app. Setting a quartz slot to the level it has does that, and nothing else.
 fn Equip(arg0: num, arg1: num) {
 	if !chr_status_check_equip(arg0, arg1) && item_count_get(arg1) == 0 {
 		chr_status_set_equip(arg0, 0, arg1, 1);
 	}
+	if arg0 == 117 && !LoeweIsLater() {
+		chr_status_clear_craft(arg0); // the two more, if he had them in this save
+	}
 	chr_status_add_craft(arg0);
+	chr_status_set_quartz_slot_level(arg0, 0, chr_status_get_quartz_slot_level(arg0, 0), 1);
 	return;
 }
 

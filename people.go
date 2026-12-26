@@ -12,11 +12,14 @@ type person struct {
 	from uint64 // the row in the list of characters he is made from. It can be his own
 	slot uint64 // where saves keep his level and gear. The game uses 1 to 24
 
-	base string // the scripts and the model he has in that row
-	body string // his model
-	part string // his scripts and stats as a party member
-	boss string // his stats and script in the fight against him
-	icon string // the turn order. It also names the pictures
+	base  string // the scripts and the model he has in that row
+	body  string // his model in the fight against him
+	look  string // his model in the party
+	part  string // his scripts and stats as a party member
+	moves string // this app's part of his script
+	more  string // and what it adds if he has moves from the 2nd Chapter
+	boss  string // his stats and script in the fight against him
+	icon  string // the turn order
 
 	stats []growth
 	ep    uint32
@@ -26,7 +29,12 @@ type person struct {
 	texts  map[string]words
 
 	double   string // the stats and script of the double he makes, if he can
-	pictures [3]string
+	pictures [4]string
+
+	sequel *sequelPart // what he gets from the 2nd Chapter
+	guest  bool        // he is only in the 2nd Chapter. from, base, body, boss and icon are those of a stand-in
+	face   string      // how his face moves and his battle voice, if they aren't those of boss
+	voice  uint32
 }
 
 const (
@@ -34,14 +42,15 @@ const (
 	storyID  = 157   // Loewe as the story shows him. See sceneOfLoewe in mod.go
 )
 
-var people = []*person{&loewe, &richard}
+var people = []*person{&loewe, &richard, &walter}
 
 var loewe = person{
 	key: "loewe", name: "Loewe",
 	id: 117, from: 117, slot: 25,
-	base: "chr0118", body: "chr0118_c11", part: "chr0118p", boss: "chr0118_c11_e00", icon: "c0118_c11",
+	base: "chr0118", body: "chr0118_c11", look: "chr0118_c11", part: "chr0118p", moves: "chr0118p", boss: "chr0118_c11_e00", icon: "c0118_c11",
 	double:   "chr0118p_e01",
-	pictures: [3]string{"sword", "emblem", "name"},
+	pictures: [4]string{"sword", "faces", "emblem", "name"},
+	sequel:   &loeweLater,
 
 	// A bit above the others, like the bonuses of his orbment. His sword comes on top.
 	stats: []growth{
@@ -59,11 +68,16 @@ var loewe = person{
 	sword: 950,
 	crafts: []craft{
 		{id: normalAttack, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
-		{11701, "1002", "AniBtlCraft01", "BEC", 2, "C", 294, 4, 2.5, [][4]uint32{{12, 225}, {86, 100, 3, 2}, {87, 100, 3, 2}}, 160, 125, 40, 0},
-		{11702, "1004", "AniBtlCraft03", "BEC", 2, "C", 278, 20, 3.5, [][4]uint32{{12, 200}, {47, 100}, {45, 100, 40}, {94, 100}}, 140, 125, 50, 0},
-		{11703, "1005", "AniBtlCraft04", "BEC", 2, "C", 257, 100, 1, [][4]uint32{{47, 100}, {37, 100, 3}, {88, 100, 3, 3}, {89, 100, 3, 3}}, 0, 100, 50, 321},
-		{11704, "1003", "AniBtlCraft02", "BSCI", 2, "C", 257, 0, 0, [][4]uint32{{135, 128, 1}}, 0, 100, 80, 0},
-		{11705, "1007", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{12, 350}, {35, 100, 3}, {221, 100}}, 200, 150, 100, 0},
+		{11701, "1002", "AniBtlCraft01", "BEC", 2, "C", 294, 4, 2.5, [][4]uint32{{12, 225}, {86, 100, 3, 2}, {87, 100, 3, 2}}, 160, 125, 40, 0, "", nil},
+		{11702, "1004", "AniBtlCraft03", "BEC", 2, "C", 278, 20, 3.5, [][4]uint32{{12, 200}, {47, 100}, {45, 100, 40}, {94, 100}}, 140, 125, 50, 0, "", nil},
+		{11703, "1005", "AniBtlCraft04", "BEC", 2, "C", 257, 100, 1, [][4]uint32{{47, 100}, {37, 100, 3}, {88, 100, 3, 3}, {89, 100, 3, 3}}, 0, 100, 50, 321, "", nil},
+		{11704, "1003", "AniBtlCraft02", "BSCI", 2, "C", 257, 0, 0, [][4]uint32{{135, 128, 1}}, 0, 100, 80, 0, "", nil},
+		{11705, "1007", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{12, 350}, {35, 100, 3}, {221, 100}}, 200, 150, 100, 0, "", nil},
+		{id: 11706, boss: "1013", move: "AniBtlChain1", flags: "BEC", kind: 2, view: "C", target: 294, reach: 15, size: 5,
+			effects: [][4]uint32{{15, 150}, {88, 100, 3, 2}, {89, 100, 3, 2}, {90, 100, 3, 2}}, stun: 110, delay: 125, cost: 60,
+			later: "Regulus Raid", again: [][4]uint32{{12, 150}, {86, 100, 3, 2}, {87, 100, 3, 2}}},
+		{id: 11707, boss: "1008", move: "AniBtlSCraft10", flags: "BECI", kind: 3, view: "CM", target: 294, reach: 100, size: 8,
+			effects: [][4]uint32{{15, 350}, {32, 100, 3}, {221, 100}}, stun: 200, delay: 150, cost: 100, later: "Dead Emperor Sword"},
 	},
 	texts: map[string]words{
 		"": {"", "ケルンバイター", "レーヴェだけが扱える、金色の魔剣。", []string{
@@ -71,31 +85,41 @@ var loewe = person{
 			"剣気の嵐を巻き起こし、直線上の敵を吹き飛ばす。",
 			"敵のアーツを封じ、魔力を弱める。",
 			"倒れるまで共に戦う分身を作り出す。",
-			"炎をまとう剣で、周囲の敵を斬り伏せる。"}},
+			"炎をまとう剣で、周囲の敵を斬り伏せる。",
+			"分身と共に斬りかかり、敵の力を削ぐ二連撃。",
+			"全てを凍てつかせる剣で、敵を氷ごと打ち砕く。"}},
 		"_en": {"", "Kernviter", "A golden demon sword that only Loewe can wield.", []string{
 			"Shatter an enemy's guard with a single crushing blow.",
 			"Unleash a storm of sword energy that sweeps foes aside.",
 			"Seal an enemy's arts and drain its magical strength.",
 			"Create a double that fights at your side until it falls.",
-			"Cut down all nearby foes in a storm of demonic flames."}},
+			"Cut down all nearby foes in a storm of demonic flames.",
+			"Strike twice together with a double, and wear foes down.",
+			"Freeze every foe around you, then shatter them with the ice."}},
 		"_de": {"", "Kernviter", "Goldenes Dämonenschwert, das nur Loewe führen kann.", []string{
 			"Zertrümmere die Deckung eines Feindes mit einem einzigen Hieb.",
 			"Entfessle einen Sturm aus Schwertenergie, der Feinde hinwegfegt.",
 			"Versiegle die Künste eines Feindes und schwäche seine magische Kraft.",
 			"Erschaffe einen Doppelgänger, der mitkämpft, bis er fällt.",
-			"Strecke alle Feinde in der Nähe mit dämonischen Flammen nieder."}},
+			"Strecke alle Feinde in der Nähe mit dämonischen Flammen nieder.",
+			"Schlage zusammen mit einem Doppelgänger zweimal zu und schwäche Feinde.",
+			"Friere alle Feinde ringsum ein und zerschmettere sie mitsamt dem Eis."}},
 		"_es": {"", "Kernviter", "Espada demoníaca dorada que solo Loewe puede blandir.", []string{
 			"Destroza la guardia de un enemigo con un golpe demoledor.",
 			"Desata una tormenta de energía que arrasa a los enemigos.",
 			"Sella las artes de un enemigo y debilita su poder mágico.",
 			"Crea un doble que lucha a tu lado hasta caer.",
-			"Abate a los enemigos cercanos con llamas demoníacas."}},
+			"Abate a los enemigos cercanos con llamas demoníacas.",
+			"Ataca dos veces junto a un doble y debilita a los enemigos.",
+			"Congela a todos los enemigos cercanos y hazlos añicos con el hielo."}},
 		"_fr": {"", "Kernviter", "Une épée démoniaque dorée que seul Loewe peut manier.", []string{
 			"Brise la garde d'un ennemi d'un seul coup dévastateur.",
 			"Libère une tempête d'énergie qui balaie les ennemis.",
 			"Scelle les arts d'un ennemi et affaiblit sa puissance magique.",
 			"Crée un double qui combat à vos côtés jusqu'à sa chute.",
-			"Fauche les ennemis proches dans un torrent de flammes."}},
+			"Fauche les ennemis proches dans un torrent de flammes.",
+			"Frappe deux fois avec un double et affaiblit les ennemis.",
+			"Gèle tous les ennemis alentour, puis les brise avec la glace."}},
 	},
 }
 
@@ -103,8 +127,8 @@ var loewe = person{
 var richard = person{
 	key: "richard", name: "Richard",
 	id: 158, from: 108, slot: 26,
-	base: "chr0108", body: "chr0108", part: "chr0108p", boss: "chr0108_e00", icon: "c0108",
-	pictures: [3]string{"tachi", "tachi_emblem", "tachi_name"},
+	base: "chr0108", body: "chr0108", look: "chr0108", part: "chr0108p", moves: "chr0108p", boss: "chr0108_e00", icon: "c0108",
+	pictures: [4]string{"tachi", "tachi_faces", "tachi_emblem", "tachi_name"},
 
 	// Faster than Loewe, and weaker with arts.
 	stats: []growth{
@@ -122,10 +146,10 @@ var richard = person{
 	sword: 951,
 	crafts: []craft{
 		{id: normalAttack, reach: 5, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
-		{10801, "1001", "AniBtlCraft01", "BEC", 2, "C", 294, 4, 3, [][4]uint32{{12, 175}, {47, 100}}, 120, 110, 30, 0},
-		{10802, "1002", "AniBtlCraft02", "BEC", 2, "C", 257, 4, 1, [][4]uint32{{12, 225}, {93, 100, 4, 2}}, 160, 120, 50, 0},
-		{10803, "1003", "AniBtlCraft03", "BEC", 2, "C", 294, 4, 2, [][4]uint32{{12, 250}, {45, 100, 50}}, 160, 125, 60, 0},
-		{10804, "1004", "AniBtlSCraft00", "BECI", 3, "CM", 257, 100, 1, [][4]uint32{{12, 450}}, 200, 150, 100, 0},
+		{10801, "1001", "AniBtlCraft01", "BEC", 2, "C", 294, 4, 3, [][4]uint32{{12, 175}, {47, 100}}, 120, 110, 30, 0, "", nil},
+		{10802, "1002", "AniBtlCraft02", "BEC", 2, "C", 257, 4, 1, [][4]uint32{{12, 225}, {93, 100, 4, 2}}, 160, 120, 50, 0, "", nil},
+		{10803, "1003", "AniBtlCraft03", "BEC", 2, "C", 294, 4, 2, [][4]uint32{{12, 250}, {45, 100, 50}}, 160, 125, 60, 0, "", nil},
+		{10804, "1004", "AniBtlSCraft00", "BECI", 3, "CM", 257, 100, 1, [][4]uint32{{12, 450}}, 200, 150, 100, 0, "", nil},
 	},
 	texts: map[string]words{
 		"": {"リシャール", "光輪の太刀", "リシャールだけが扱える、抜刀術のための太刀。", []string{
@@ -154,6 +178,92 @@ var richard = person{
 			"Frappe plus vite que l'œil et retarde les ennemis.",
 			"Abat un seul ennemi d'un coup parfait qui ne rate jamais."}},
 	},
+}
+
+// Walter is only in the 2nd Chapter. The numbers of his that a save has work without it: he is always
+// in the tables, or a save with him would crash. Unless he should join, Richard stands in for him
+// there until he has left, which is as soon as a map has loaded.
+var walter = person{
+	key: "walter", name: "Walter",
+	id: 159, from: 108, slot: 27,
+	base: "chr0108", body: "chr0108", look: "chr0108", part: "chr0120p", moves: "chr0108p", boss: "chr0108_e00", icon: "c0108",
+	pictures: [4]string{"shades", "shades_faces", "shades_emblem", "shades_name"},
+	sequel:   &walterLater, guest: true,
+
+	// The strongest and toughest of the three, but slower than Richard and worse with arts than Loewe.
+	stats: []growth{
+		{0xE4, 245, 103},  // HP
+		{0xF8, 40, 6.6},   // STR
+		{0x100, 15, 5},    // DEF
+		{0x108, 28, 5.1},  // ATS
+		{0x110, 14, 4.5},  // ADF
+		{0x118, 22, 0.68}, // SPD
+		{0x120, 17, 0.54}, // ACC
+		{0x128, 17, 0.55}, // EVA
+	},
+	ep: 55,
+
+	sword: 952,
+	crafts: []craft{
+		{id: normalAttack, effects: [][4]uint32{{12, 100}}, stun: 100, delay: 100},
+		{12001, "1001", "AniBtlCraft01", "BEC", 2, "C", 257, 8, 1, [][4]uint32{{12, 225}, {45, 100, 50}}, 180, 120, 40, 0, "Infinity Combo", nil},
+		{12002, "1002", "AniBtlCraft02", "BEC", 2, "C", 278, 20, 3, [][4]uint32{{15, 175}, {37, 100, 3}, {86, 100, 3, 2}}, 130, 125, 50, 0, "Laser Bullet", nil},
+		{12003, "1003", "AniBtlCraft03", "BEC", 2, "C", 278, 20, 2, [][4]uint32{{15, 200}, {47, 100}, {87, 100, 3, 2}}, 130, 125, 50, 0, "Sonic Shot", nil},
+		{12004, "1004", "AniBtlCraft04", "BEC", 2, "C", 257, 8, 1, [][4]uint32{{12, 300}, {94, 100}}, 250, 130, 70, 0, "Zero Impact", nil},
+		{12005, "1007", "AniBtlSCraft00", "BECI", 3, "CM", 294, 100, 6, [][4]uint32{{12, 400}, {221, 100}}, 250, 150, 100, 0, "Ultimate Blow", nil},
+	},
+	texts: map[string]words{
+		"": {"ヴァルター", "餓狼の拳", "ヴァルターだけが使いこなせる、鋼を仕込んだ革手袋。", []string{
+			"止まらぬ拳の連打で一体の敵を打ちのめし、行動を遅らせる。",
+			"宙を裂く蹴りの弾丸で直線上の敵を貫き、アーツを封じてＳＴＲを下げる。",
+			"無数の拳圧を飛ばし、直線上の敵のアーツを妨げてＤＥＦを下げる。",
+			"触れるほどの間合いから放つ一撃。強化を全て打ち消す。",
+			"渾身の拳で、周囲の敵をまとめて叩き潰す。"}},
+		"_en": {"Walter", "Hungry Wolf", "Leather gloves lined with steel. Only Walter can use them.", []string{
+			"Pummel an enemy with a storm of blows, and leave it reeling.",
+			"Kick bullets of air through a line of foes. Seals arts, lowers STR.",
+			"Punch the air to hit a line of foes. Breaks arts, lowers DEF.",
+			"Strike from an inch away, right through every buff of an enemy.",
+			"Put everything into one punch, and flatten all nearby foes."}},
+		"_de": {"Walter", "Hungriger Wolf", "Lederhandschuhe mit Stahleinlage. Nur Walter kann sie tragen.", []string{
+			"Deckt einen Feind mit Schlägen ein und wirft ihn zurück.",
+			"Tritt Luftgeschosse durch eine Reihe von Feinden. Versiegelt Künste, senkt STR.",
+			"Trifft eine Reihe von Feinden mit Fausthieben in die Luft. Unterbricht Künste, senkt DEF.",
+			"Ein Schlag aus nächster Nähe, der alle Stärkungen eines Feindes aufhebt.",
+			"Legt alles in einen Hieb und streckt alle Feinde in der Nähe nieder."}},
+		"_es": {"Walter", "Lobo hambriento", "Guantes de cuero reforzados con acero. Solo Walter puede usarlos.", []string{
+			"Aporrea a un enemigo con una lluvia de golpes y lo retrasa.",
+			"Patea balas de aire contra una fila de enemigos. Sella artes y baja STR.",
+			"Golpea el aire y alcanza a una fila de enemigos. Interrumpe artes y baja DEF.",
+			"Un golpe a quemarropa que elimina las mejoras de un enemigo.",
+			"Lo da todo en un puñetazo y aplasta a los enemigos cercanos."}},
+		"_fr": {"Walter", "Loup affamé", "Des gants de cuir doublés d'acier. Seul Walter peut les utiliser.", []string{
+			"Roue un ennemi de coups et le retarde.",
+			"Tire des balles d'air du pied sur une ligne d'ennemis. Scelle les arts, baisse STR.",
+			"Frappe l'air et touche une ligne d'ennemis. Interrompt les arts, baisse DEF.",
+			"Un coup à bout portant qui dissipe les renforts d'un ennemi.",
+			"Met toute sa force dans un coup et écrase les ennemis proches."}},
+	},
+}
+
+// fromSequel returns him as he is in the 2nd Chapter.
+func (p *person) fromSequel() *person {
+	q := *p
+	switch p {
+	case &loewe:
+		q.look, q.more = "chr0118", "chr0118p2"
+	case &walter:
+		q.look, q.more, q.face, q.voice = "chr0120", "chr0120p", "chr0120_face", 59055
+	}
+	return &q
+}
+
+// shows is what his pictures are called.
+func (p *person) shows() string {
+	if p.guest && p.more != "" {
+		return "c0120"
+	}
+	return p.icon
 }
 
 // known finds someone by what the settings call him, or returns nil.
