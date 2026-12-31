@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"hash/crc32"
+	"math"
 	"slices"
 	"strings"
 )
@@ -16,6 +17,7 @@ import (
 //
 // The 1st Chapter only knows version 4. Version 5, which is in the 2nd Chapter, has one more number
 // per bone, and a new kind of movement (16) that shows and hides parts. Without both it is version 4.
+// Some animations in Trails beyond the Horizon are of version 2, which looks the same to the 1st Chapter.
 
 // reader takes values from the front of a block. After the first problem everything it returns is empty.
 type reader struct {
@@ -67,7 +69,7 @@ func oldModel(b []byte, shaders map[string]bool) ([]byte, error) {
 		return nil, errFormat
 	}
 	version := le.Uint32(b[4:])
-	if version != 4 && version != 5 {
+	if version != 2 && version != 4 && version != 5 {
 		return nil, errFormat
 	}
 	out := bytes.Clone(b[:12])
@@ -321,19 +323,38 @@ var simpler = [][]option{
 		{"-SWITCH_DUDVENABLE0", 0}, {"-SWITCH_DUDVENABLE1", 0}, {"-SWITCH_DUDVMAP", 0}, {"-SWITCH_EDGEBIAS_TEX0_ALPHA", 0}, {"-SWITCH_OUTLINE", 0}, {"TEX2BLENDMODE", 0}},
 }
 
-// The scythe of Renne only needs another kind of shine. Things people hold have a part of their own for shadows.
+// The scythe of Renne only needs another kind of shine, and the glass of Bleublanc's mask has to take the shadows
+// of others. Things people hold have a part of their own for shadows.
 var simplerCloth = [][]option{
 	{},
 	{{"SPECULARMODE", 1}},
+	{{"SWITCH_SHADOWRECEIVE", -1}},
 }
 
 // Parts of effects that bones move, such as the wings of the bats in a craft of Renne. The colour that goes
 // over their picture is nearly black, so they get a black picture. The way of the giant of fire comes first.
+// The last one is for something in Bleublanc's S-Craft. It loses the two pictures of light that run over it.
 var simplerMoving = [][]option{
 	{},
 	simpler[len(simpler)-1],
 	{{"-SWITCH_DIFFUSEMAPCOLOR0", 0}, {"-SWITCH_SHADOWRECEIVE", 0}},
+	{{"-SWITCH_DIFFUSEMAP1", 0}, {"-SWITCH_DIFFUSEMAP2", 0}, {"-SWITCH_VERTEXCOLOR1", 0}, {"-SWITCH_RAYMARCH_SHADOW", 0}, {"TEX1BLENDMODE", 0}, {"TEX2BLENDMODE", 0}},
+	// The next two are for the dragon in Yun's S-Craft. Its scales lose the shade that moves over them.
+	{{"-SWITCH_DIFFUSEMAP1", 0}, {"-SWITCH_DIFFUSEMAPCOLOR1", 0}, {"-SWITCH_DUDVENABLE1", 0}, {"-SWITCH_DUDVMAP", 0}, {"TEX1BLENDMODE", 0}},
+	// Its black flames have two pictures that cut moving holes into them, and keep one, see oneCut.
+	{{"-SWITCH_DIFFUSEMAP2", 0}, {"-SWITCH_DIFFUSEMAPCOLOR0", 0}, {"-SWITCH_DOUBLESIDE", 0}, {"-SWITCH_DUDVENABLE0", 0}, {"-SWITCH_DUDVENABLE1", 0},
+		{"-SWITCH_DUDVMAP", 0}, {"-SWITCH_SHADOWRECEIVE", 0}, {"-SWITCH_TOONMAP", 0}, {"SPECULARMODE", 0}, {"TEX2BLENDMODE", 0}},
 }
+
+// Shizuna's eyes glow in Spirit Unification. The 1st Chapter can't make that kind glow, but they keep their color.
+var simplerEye = [][]option{
+	{},
+	{{"-SWITCH_GLOW", 0}},
+}
+
+const blackened = 2 // which of these makes white pictures black
+
+const oneCutLeft = 5 // and which leaves only one picture that cuts holes
 
 const cutOut = 5 // from this one on, the material becomes see-through, which takes fewer shaders
 
@@ -378,9 +399,12 @@ next:
 			ways, first = append(slices.Clone(simplerMoving), simpler...), len(simplerMoving)
 		case m.shader == "chr_cloth" && !moving[i]:
 			ways, first = append(slices.Clone(simplerCloth), simpler[1:]...), len(simplerCloth)-1
+		case m.shader == "chr_eye":
+			ways, first = append(slices.Clone(simplerEye), simpler[1:]...), len(simplerEye)-1
 		}
-		for i, change := range ways {
-			bones, black := m.shader == "monster" && i < first, m.shader == "monster" && first > 0 && i == first-1
+		for way, change := range ways {
+			i := way
+			bones, black := m.shader == "monster" && i < first, m.shader == "monster" && first > 0 && i == blackened
 			i = max(0, i-first)
 			need, moves := passes, bones || !face && i == len(simpler)-1
 			switch {
@@ -401,6 +425,9 @@ next:
 			if canDraw(m.shader, s, need, shaders) {
 				m.set(s)
 				if moves {
+					if bones && way == oneCutLeft {
+						m.oneCut()
+					}
 					for k, p := range m.pictures {
 						if recoloured[p] != "" {
 							m.pictures[k] = recoloured[p]
@@ -435,6 +462,30 @@ func (m *material) set(s []option) {
 		}
 	}
 	m.switches = s
+}
+
+// oneCut is for flames with two pictures that cut holes into them, of which the 1st Chapter only draws the
+// first. The second one cuts most of them, so it takes the place of the first, with its movement. What gave
+// the flames their colour is gone too, so they shine as much less.
+func (m *material) oneCut() {
+	at := func(name string) int { return slices.IndexFunc(m.values, func(v value) bool { return v.name == name }) }
+	first, second := -1, -1
+	for i, p := range m.picture {
+		switch le.Uint32(p) { // what it is for
+		case 1:
+			first = i
+		case 2:
+			second = i
+		}
+	}
+	to, from, shine, colour := at("uvScroll1_g"), at("uvScroll2_g"), at("emissive_g"), at("diffuseMapColor0_g")
+	if first < 0 || second < 0 || to < 0 || from < 0 || shine < 0 || colour < 0 || len(m.values[shine].b) != 4 || len(m.values[colour].b) != 12 {
+		return
+	}
+	m.pictures[first], m.pictures[second] = m.pictures[second], m.pictures[first]
+	m.values[to].b = m.values[from].b
+	number := func(b []byte) float32 { return math.Float32frombits(le.Uint32(b)) }
+	m.values[shine].b = le.AppendUint32(nil, math.Float32bits(number(m.values[shine].b)*number(m.values[colour].b)))
 }
 
 // seeThrough lets what is behind the material shine through where its picture is see-through. It
@@ -499,6 +550,33 @@ func modelPictures(b []byte) []string {
 		}
 	}
 	return out
+}
+
+// renamePictures gives the pictures that a model uses other names.
+func renamePictures(b []byte, renamed func(string) string) []byte {
+	out, first := slices.Clone(b[:12]), 0 // the size of everything before the shape
+	r := reader{b: b, at: 12}
+	for !r.bad && r.at < len(b)-4 {
+		kind := r.u32()
+		part := r.bytes(int(r.u32()))
+		if kind == 0 {
+			if all, err := readMaterials(part); err == nil {
+				for _, m := range all {
+					for i, n := range m.pictures {
+						m.pictures[i] = renamed(n)
+					}
+				}
+				part = writeMaterials(all)
+			}
+		}
+		if kind != 4 {
+			first += 8 + len(part)
+		}
+		out = le.AppendUint32(le.AppendUint32(out, kind), uint32(len(part)))
+		out = append(out, part...)
+	}
+	le.PutUint32(out[8:], uint32(first))
+	return append(out, b[r.at:]...)
 }
 
 // oldFaces makes the picture that has the three faces for the menus. In the 2nd Chapter it is twice as wide,

@@ -14,7 +14,7 @@ type edits map[string]map[string]int
 
 // field is one number of a craft.
 type field struct {
-	Key   string `json:"key"`  // power, cost, recovery, stun, or slot and position of an effect's value, such as "1.2"
+	Key   string `json:"key"`  // power, cost, recovery, stun, or slot and position of an effect's value, such as "1.2". After "own." it is what he does to himself, after "second." the second hit
 	Name  string `json:"name"` // of the effect
 	Kind  string `json:"kind"`
 	Orig  int    `json:"orig"`
@@ -24,28 +24,38 @@ type field struct {
 	set      func(c *craft, v int)
 }
 
-// effects lists what can be changed in an effect. The first value of an effect is always a chance.
+// effects lists what can be changed in an effect. The first value of an effect is a chance, except for the CP
+// one takes. Turns of 0 are the game's default, 4 for the good ones and 2 for the bad ones.
 var effects = map[uint32]struct {
 	name  string
 	kinds []string
 }{
-	32:  {"Freeze", []string{"chance"}},
-	34:  {"Sleep", []string{"chance"}},
-	35:  {"Burn", []string{"chance"}},
-	36:  {"Seal", []string{"chance"}},
-	37:  {"Mute", []string{"chance"}},
-	39:  {"Confuse", []string{"chance"}},
+	32:  {"Freeze", []string{"chance", "turns"}},
+	33:  {"Petrify", []string{"chance", "turns"}},
+	34:  {"Sleep", []string{"chance", "turns"}},
+	35:  {"Burn", []string{"chance", "turns"}},
+	36:  {"Seal", []string{"chance", "turns"}},
+	37:  {"Mute", []string{"chance", "turns"}},
+	38:  {"Blind", []string{"chance", "turns"}},
+	39:  {"Confuse", []string{"chance", "turns"}},
 	41:  {"Deathblow", []string{"chance"}},
 	45:  {"Delay enemy", []string{"chance", "delay"}},
 	47:  {"Impede", []string{"chance"}},
+	80:  {"STR up", []string{"chance", "turns", "tier"}},
+	81:  {"DEF up", []string{"chance", "turns", "tier"}},
+	82:  {"ATS up", []string{"chance", "turns", "tier"}},
+	83:  {"ADF up", []string{"chance", "turns", "tier"}},
+	84:  {"SPD up", []string{"chance", "turns", "tier"}},
+	85:  {"MOV up", []string{"chance", "turns", "tier"}},
 	86:  {"STR down", []string{"chance", "turns", "tier"}},
 	87:  {"DEF down", []string{"chance", "turns", "tier"}},
 	88:  {"ATS down", []string{"chance", "turns", "tier"}},
 	89:  {"ADF down", []string{"chance", "turns", "tier"}},
 	90:  {"SPD down", []string{"chance", "turns", "tier"}},
+	91:  {"MOV down", []string{"chance", "turns", "tier"}},
 	93:  {"All stats down", []string{"chance", "turns", "tier"}},
 	94:  {"Remove buffs", []string{"chance"}},
-	212: {"Absorb CP", []string{"chance"}},
+	212: {"Absorb CP", []string{"cp"}},
 	221: {"Steal bonus", []string{"chance"}},
 }
 
@@ -56,7 +66,9 @@ func (c craft) hits() bool {
 	return len(c.effects) > 0 && (c.effects[0][0] == damage || c.effects[0][0] == artsDamage)
 }
 
-var limits = map[string][2]int{"chance": {0, 100}, "turns": {0, 99}, "tier": {1, 3}, "delay": {0, 999}}
+// The game multiplies a chance by how much of it the target lets through, so more than 100 helps against those
+// that resist: 200 always works on an enemy at 50 %. Nothing works on one at 0.
+var limits = map[string][2]int{"chance": {0, 999}, "turns": {0, 99}, "tier": {1, 3}, "delay": {0, 999}, "cp": {0, 200}}
 
 // craftKey is what the settings and the window call one of his crafts. Everyone's normal attack has
 // the same ID. Loewe was there first, so his has nothing in front.
@@ -112,6 +124,9 @@ func (all edits) bonus(p *person) ([]int, error) {
 	return out, nil
 }
 
+// What the keys of effects start with if they are in the second row of a craft.
+const ownPart, secondPart = "own.", "second."
+
 // fields lists the numbers of a craft that can be changed.
 func (c craft) fields() []field {
 	var out []field
@@ -129,10 +144,15 @@ func (c craft) fields() []field {
 	if hits {
 		add("stun", "", "stun", int(c.stun), 0, 99999, func(c *craft, v int) { c.stun = float32(v) })
 	}
-	for slot, e := range c.effects {
-		for i, k := range effects[e[0]].kinds {
-			add(fmt.Sprintf("%d.%d", slot, i+1), effects[e[0]].name, k, int(e[i+1]), limits[k][0], limits[k][1],
-				func(c *craft, v int) { c.effects[slot][i+1] = uint32(v) })
+	for _, part := range []struct {
+		prefix string
+		of     func(c *craft) [][4]uint32
+	}{{"", func(c *craft) [][4]uint32 { return c.effects }}, {ownPart, func(c *craft) [][4]uint32 { return c.self }}, {secondPart, func(c *craft) [][4]uint32 { return c.again }}} {
+		for slot, e := range part.of(&c) {
+			for i, k := range effects[e[0]].kinds {
+				add(fmt.Sprintf("%s%d.%d", part.prefix, slot, i+1), effects[e[0]].name, k, int(e[i+1]), limits[k][0], limits[k][1],
+					func(c *craft, v int) { part.of(c)[slot][i+1] = uint32(v) })
+			}
 		}
 	}
 	return out
@@ -143,7 +163,7 @@ func (all edits) with(p *person) ([]craft, error) {
 	out := slices.Clone(p.crafts)
 	for i := range out {
 		c := &out[i]
-		c.effects = slices.Clone(c.effects)
+		c.effects, c.self, c.again = slices.Clone(c.effects), slices.Clone(c.self), slices.Clone(c.again)
 		e := all[p.craftKey(*c)]
 		n := len(e)
 		for _, f := range p.crafts[i].fields() {

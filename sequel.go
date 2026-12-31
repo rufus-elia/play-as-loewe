@@ -14,7 +14,7 @@ import (
 )
 
 // What comes from the 2nd Chapter: Loewe as he is there, with new versions of three crafts, a new
-// craft and a second S-Craft, and Walter and Luciola, who aren't in the 1st Chapter at all. It is read from the
+// craft and a second S-Craft, and others like Walter, who aren't in the 1st Chapter at all. It is read from the
 // player's own copy of that game and changed into what the 1st Chapter understands:
 //
 //	models.go   the two themselves, animations, and the models that effects use
@@ -32,6 +32,9 @@ type sequelPart struct {
 	// The 1st Chapter has a model and animations with the names of Mueller's, but not the same ones. So his
 	// get another name here: was is the one in the 2nd Chapter.
 	was, now string
+	names    map[string]string // the same for single models, effects and pictures: the name there, and the one here
+
+	newer bool // it is from Trails beyond the Horizon and not from the 2nd Chapter. See horizon.go
 
 	models   []string // those he needs himself. The ones of the effects are found through those
 	settings []string // of these models. Walter's replace some that nothing uses
@@ -46,6 +49,7 @@ type sequelPart struct {
 	// The effects of his moves that the 1st Chapter doesn't have. The moves also use some that both
 	// games have. Of those, the 1st Chapter's own stay.
 	effects []string
+	clear   map[string]layer // what is taken out of an effect, because it would look wrong here
 
 	voices []uint64 // what he says during the moves, by number
 	up     uint64   // added to these numbers, if the 1st Chapter uses them for someone else
@@ -56,7 +60,12 @@ type sequelPart struct {
 	print         string   // a fingerprint of these, so the app only uses them if it knows them
 	detours       []detour
 	texts         map[string]string // the names of other functions, where the 1st Chapter has another one for it
+	shoutsAs      string            // what the files of his voice lines start with here, if the 1st Chapter uses those names
+	art           *portraitArt      // the picture his portraits are made from, if the app has to cut them out
 }
+
+// layer is a setting in the parts of an effect with this name.
+type layer struct{ part, setting string }
 
 // shout is what someone says when something happens in a fight.
 type shout struct {
@@ -126,8 +135,9 @@ var walterLater = sequelPart{
 	},
 	voices: []uint64{5060, 5061, 5062, 5063, 5064, 5065, 5066, 5067, 5068, 5069, 5070, 5071, 5072, 5073, 5074, 5075, 5076, 5077, 5078,
 		5079, 5080, 5081, 5082, 5083, 5084, 5085, 5086, 5087, 5088, 5089, 5091, 5093, 5113},
-	up:    7000,
-	calls: []shout{{22, anyone, []uint64{5071}}, {40, anyone, []uint64{5068}}, {15, anyone, []uint64{5091}}, {16, anyone, []uint64{5093}}},
+	up: 7000,
+	calls: []shout{{22, anyone, []uint64{5071}}, {40, anyone, []uint64{5068}}, {15, anyone, []uint64{5091}}, {16, anyone, []uint64{5093}},
+		{onBlow, anyone, []uint64{5074}}, {onProtect, anyone, []uint64{5069}}, {onAid, anyone, []uint64{5071}}, {onSpeed, anyone, []uint64{5080}}},
 
 	script: "ani/chr0120.dat", fight: "ai/ai_chr0120_e00.dat",
 	moves: []string{
@@ -142,7 +152,7 @@ var walterLater = sequelPart{
 		"AniAttachEqu0314", "AniDetachEqu0314", "AniAttachEqu0314_c00", "AniDetachEqu0314_c00",
 	},
 	sounds: []string{"SeBattleChr0120"},
-	print:  "d01add7d5b00f645f96a59311d6d785e2a3aba1f4aed51b6375d66ec65201147",
+	print:  "6ee5dc9b5a7aea164f0545e0336121db9b315d46626fee68d12d40e54c2d60bd",
 	detours: []detour{
 		{"AniBtlSCraft00", "chr_set_flag", 0, everyone, "AniBtlHideForScene"},
 		{"AniBtlCraft03", "chr_info", 1, 41, "NobodyHolds"},
@@ -184,8 +194,9 @@ var luciolaLater = sequelPart{
 	},
 	voices: []uint64{5130, 5131, 5132, 5133, 5134, 5135, 5136, 5137, 5138, 5139, 5140, 5141, 5142, 5143, 5144, 5145, 5146, 5147,
 		5148, 5149, 5150, 5151, 5152, 5153, 5155, 5156, 5157, 5159},
-	up:    7000,
-	calls: []shout{{22, anyone, []uint64{5141}}, {40, anyone, []uint64{5138}}, {15, anyone, []uint64{5157}}, {16, anyone, []uint64{5159}}},
+	up: 7000,
+	calls: []shout{{22, anyone, []uint64{5141}}, {40, anyone, []uint64{5138}}, {15, anyone, []uint64{5157}}, {16, anyone, []uint64{5159}},
+		{onBlow, anyone, []uint64{5145}}, {onProtect, anyone, []uint64{5147}}, {onAid, anyone, []uint64{5141}}, {onSpeed, anyone, []uint64{5153}}},
 
 	script: "ani/chr5122.dat", fight: "ai/ai_chr5122_e00.dat",
 	moves: []string{
@@ -199,7 +210,7 @@ var luciolaLater = sequelPart{
 		"AniBtlConditionSleep", "AniBtlConditionSleepEnd", "AniEvArmed", "AniAttachOrbmentAria", "AniDetachOrbmentAria",
 	},
 	sounds: []string{"SeBattleChr5122"},
-	print:  "f407019a5f97ab0f71a8ba661e4b61433cafaaf4d65de61c9bf83a27dfb89759",
+	print:  "ac69976cbf5fa79a9e05907e1a404e56ac9a1d5dd0aa8d56bf0eebcdeab6efc3",
 	detours: []detour{
 		{"AniBtlSCraft00", "chr_set_flag", 0, everyone, "AniBtlHideForScene"},
 		{"AniBtlSCraft00", "chr_set_alpha", 0, 59900, "GiantFade"},
@@ -226,7 +237,7 @@ var muellerLater = sequelPart{
 		"btl_damage", "btl_dash", "btl_dead", "btl_dead_ed", "btl_dead_st", "btl_disarm", "btl_disarm_short", "btl_fattack1", "btl_fattack1_jump",
 		"btl_fattack2", "btl_fattack3", "btl_fattack3to1", "btl_fattack_charge", "btl_guard", "btl_item", "btl_jump_attack", "btl_knockdown",
 		"btl_knockdown_ed", "btl_knockdown_st", "btl_rolling", "btl_rolling_back", "btl_run", "btl_stop_run", "btl_turn_l", "btl_turn_r", "btl_wait",
-		"btl_wait_action_ed", "btl_wait_action_st", "btl_wait_u", "btl_wait_action", "btl_walk", "btl_weak", "btl_weak_ed", "buff", "buff_ed",
+		"btl_wait_action_ed", "btl_wait_action_st", "btl_wait_u", "btl_wait_action", "btl_walk", "btl_weak", "btl_weak_ed", "buff", "buff_ed", "buff_gs",
 		"ev31400_st", "btl_burst_cutin", "btl_craft01_01", "btl_craft01_02", "btl_craft01_03", "btl_craft02_00", "btl_craft02_01", "btl_craft02_01a",
 		"btl_craft02_02", "btl_craft02_03", "btl_craft03_01", "btl_craft04_01", "btl_craft04_02", "btl_craft04b_02", "btl_s_craft00_01",
 		"btl_s_craft00_02", "btl_s_craft00_03", "btl_s_craft00_04", "btl_burst_cutin_gs", "btl_craft01_01_gs", "btl_craft01_02_gs", "btl_craft01_03_gs",
@@ -281,8 +292,10 @@ var muellerLater = sequelPart{
 		{40, anyone, []uint64{3464, 3465}},
 		{41, anyone, []uint64{3466, 3467}},
 		{27, anyone, []uint64{3486}},
-		{26, anyone, []uint64{3485}},
-		{33, anyone, []uint64{3488, 3489}},
+		{onProtect, anyone, []uint64{3485}},
+		{onSpeed, anyone, []uint64{3488, 3489}},
+		{onBlow, anyone, []uint64{3469}},
+		{onAid, anyone, []uint64{3497}},
 		{62, anyone, []uint64{3534, 3535}},
 		{63, anyone, []uint64{3536, 3534}},
 		{64, anyone, []uint64{3537}},
@@ -317,7 +330,7 @@ var muellerLater = sequelPart{
 		"AniBtlVoiceAvoidSuccess", "AniBtlVoiceBreak", "AniBtlVoiceDamage", "AniBtlVoiceArts",
 	},
 	sounds: []string{"SeBattleChr0112"},
-	print:  "53b275f6e38b68efeab532b6e193ccdb1950c0e5300cfde834053a803809f582",
+	print:  "0000e74f2c7604c34339b1a23d0f28290128769231a4090e3817be9f063e912b",
 	detours: []detour{
 		{"", "btl_check_condition", 1, 55, "NotAPom"},
 		{"AniBtlWait", "chr_wait_animeclip", 1, 0, "WaitForClip"},
@@ -359,8 +372,9 @@ var renneLater = sequelPart{
 		5200, 5201, 5202, 5203, 5204, 5205, 5206, 5207, 5208, 5209, 5210, 5211, 5212, 5214, 5215, 5216, 5217, 5218, 5224, 5225, 5226, 5227, 5228, 5229,
 		5230, 5231, 5233, 5235, 5236,
 	},
-	up:    7000,
-	calls: []shout{{22, anyone, []uint64{5210}}, {40, anyone, []uint64{5208}}, {27, anyone, []uint64{5212}}, {15, anyone, []uint64{5231}}, {16, anyone, []uint64{5233}}},
+	up: 7000,
+	calls: []shout{{22, anyone, []uint64{5210}}, {40, anyone, []uint64{5208}}, {27, anyone, []uint64{5212}}, {15, anyone, []uint64{5231}}, {16, anyone, []uint64{5233}},
+		{onBlow, anyone, []uint64{5211}}, {onProtect, anyone, []uint64{5209}}, {onAid, anyone, []uint64{5210}}, {onSpeed, anyone, []uint64{5226}}},
 
 	script: "ani/chr5121.dat", fight: "ai/ai_chr5121_e00.dat",
 	moves: []string{
@@ -376,11 +390,75 @@ var renneLater = sequelPart{
 		"AniAttachOrbmentAria", "AniDetachOrbmentAria", "AniBtlVoiceDamage", "AniBtlVoiceArts",
 	},
 	sounds: []string{"SeBattleChr5121"},
-	print:  "3a44ab6ea1c51f527f9b14dd82b8110bea3aaca8281a746b7807ff8450884023",
+	print:  "0c1cf33f3b22b4482660e576f7620d7abf070026ae811cc07f827631e7350b1e",
 	detours: []detour{
 		{"AniBtlSCraft00", "chr_set_flag", 0, everyone, "AniBtlHideForScene"},
 		{"", "party_check_flag", 0, 158, "NotAGuest"},
 		{"", "flag", 0, 7223, "NotInTheStory"},
+	},
+}
+
+// All of Bleublanc, without his story scenes, the demon he calls, and the end of the fight against him.
+var bleublancLater = sequelPart{
+	clip: "chr0123_m_",
+	clips: []string{
+		"wait", "wait2_st", "wait2", "wait2_ed", "sit_wait", "btl_wait", "btl_wait_action", "btl_attack", "btl_armed", "btl_disarm", "btl_walk", "btl_dash",
+		"btl_backstep", "btl_turn_l", "btl_turn_r", "btl_aria_st", "btl_aria", "btl_arts_st", "btl_arts", "btl_arts_ed", "btl_damage", "btl_weak",
+		"btl_weak_damage", "btl_aria_damage", "btl_knockdown_st", "btl_knockdown", "btl_knockdown_ed", "btl_dead_st", "btl_dead", "btl_dead_ed",
+		"btl_craft01_01", "btl_craft02_01", "btl_craft02_01a", "btl_craft02_02", "btl_craft03_01", "btl_craft03_02", "btl_craft04_01", "btl_craft04_02",
+		"btl_craft05_01", "btl_craft05_02", "btl_craft07_01", "btl_craft07_02", "btl_s_craft00_00", "btl_s_craft00_01", "btl_s_craft00_02",
+		"btl_s_craft00_03", "btl_s_craft00_04", "btl_s_craft00_05", "btl_s_craft00_ed", "btl_craft01_01_gs", "btl_craft02_01_gs", "btl_craft02_01a_gs",
+		"btl_craft02_02_gs", "btl_craft03_01_gs", "btl_craft03_02_gs", "btl_craft04_01_gs", "btl_craft04_02_gs", "btl_craft05_01_gs", "btl_craft05_02_gs",
+		"btl_craft07_01_gs", "btl_craft07_02_gs", "btl_s_craft00_00_gs", "btl_s_craft00_01_gs", "btl_s_craft00_02_gs", "btl_s_craft00_03_gs",
+		"btl_s_craft00_04_gs", "btl_s_craft00_05_gs", "btl_s_craft00_ed_gs",
+	},
+	// Himself, how his face moves, his cane, the knife, his mask, the one of light in Shadow Cast, and the coffin in his S-Craft.
+	models:   []string{"chr0123", "chr0123_face", "equ0140", "equ0143", "equ0326", "equ0326_c01", "equ0141"},
+	settings: []string{"chr0123", "equ0140", "equ0326", "equ0326_c01"},
+	pictures: []string{"at_c0123"}, // in the turn order
+	effects: []string{
+		"atk0123_00", "atk0123_01", "scrn_distort_blur", "cr0123_10_0", "cr0123_10_1", "cr0123_10_2", "cr0123_10_3", "cr0123_10_4", "cr0123_10_5",
+		"cr0123_10_6", "cr0123_10_7", "cr0123_20_0", "cr0123_20_1", "cr0123_20_2", "cr0123_20_3", "cr0123_20_4", "cr0123_20_5", "cr0123_20_6", "cr0123_30_0",
+		"cr0123_30_1", "cr0123_30_2", "cr0123_30_3", "cr0123_30_4", "cr0123_30_5", "cr0123_30_6", "cr0123_40_0", "cr0123_40_1", "cr0123_40_2", "cr0123_50_0",
+		"cr0123_50_1", "cr0123_70_0", "cr0123_70_1", "cr0123_70_2", "cr0123_70_3", "cr0123_70_4", "sc0123_10_0", "sc0123_10_1", "sc0123_10_2", "sc0123_10_3",
+		"sc0123_10_4", "sc0123_10_5", "sc0123_10_6", "sc0123_10_7", "sc0123_10_8", "sc0123_10_9", "sc0123_10_10", "sc0123_10_11", "sc0123_10_12",
+		"sc0123_10_13", "sc0123_10_14", "sc0123_10_15", "sc0123_10_16", "sc0123_10_17", "sc0123_10_18", "sc0123_10_19", "sc0123_10_20", "sc0123_10_21",
+	},
+	voices: []uint64{
+		4990, 4991, 4992, 4993, 4994, 4995, 4996, 4997, 4998, 4999, 5000, 5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5009, 5010, 5013, 5014, 5015, 5016,
+		5017, 5018, 5019, 5020, 5021, 5022, 5024,
+	},
+	up: 7000,
+	calls: []shout{{40, anyone, []uint64{4998}}, {27, anyone, []uint64{5000}}, {15, anyone, []uint64{5022}}, {16, anyone, []uint64{5024}},
+		{onBlow, anyone, []uint64{5021}}, {onProtect, anyone, []uint64{4999}}, {onAid, anyone, []uint64{5001}}, {onSpeed, anyone, []uint64{5021}}},
+
+	script: "ani/chr0123.dat", fight: "ai/ai_chr0123_e00.dat",
+	moves: []string{
+		"Init", "AniReset", "LoadDefaultEffect", "AdjustSpeed", "AdjustBlend", "AniAttachWeapon", "AniDetachWeapon", "CommonGetMotionSpeedMem",
+		"CommonSetMotionSpeedMem", "DefaultFace", "DefaultBtlFace", "DefaultWeakFace", "DefaultGuruFace", "DynamicJointOn", "DynamicJointOffLow",
+		"MakeChairCollider", "FootPinOff", "AniDamageSmall", "AniDamageSmallEndHook", "AniDash", "AniRun", "AniSitWait", "AniTurnL", "AniTurnEndHook",
+		"AniTurnL35", "AniTurnL140", "AniTurnR", "AniTurnR35", "AniTurnR140", "AniWait", "AniWalk", "AniBtlRelease", "AniBtlAria", "AniBtlArts",
+		"AniBtlCharge", "AniBtlDash", "AniBtlKnockDown", "AniBtlKnockDownLoop", "AniBtlKnockDownEnd", "AniBtlMove", "AniBtlRun", "AniBtlStun", "AniBtlTurnL",
+		"AniBtlTurnR", "AniBtlWait", "AniBtlWaitActionEndHook", "AniBtlWalk", "AniBtlWeak", "AniBtlSleep", "AniBtlAttack", "AniBtlCounterAttack",
+		"AniBtlCraft01", "AniBtlCraft01_TargetScl", "AniBtlCraft01_TargetSclReset", "AniBtlCraft02", "AniBtlCraft02_ShadowStelth", "AniBtlCraft03",
+		"AniBtlCraft04", "AniBtlCraft05", "AniBtlCraft07", "AniBtlSCraft00", "AniBtlConditionSleep", "AniBtlConditionSleepEnd", "AniAttachEqu0143LeftHand",
+		"AniDetachEqu0143LeftHand", "AniAttachEqu0326Megane", "AniDetachEqu0326Megane", "AniAttachEqu0326_c01Megane", "AniDetachEqu0326_c01Megane",
+		"AniAttachOrbmentAria", "AniDetachOrbmentAria",
+	},
+	sounds: []string{"SeBattleChr0123"},
+	print:  "8c9e5ba5c7689015b28b4387f258e54e26bc41f9ef6d6dc86f60843f3044abf4",
+	detours: []detour{
+		{"AniBtlSCraft00", "chr_set_flag", 0, everyone, "AniBtlHideForScene"},
+		{"AniBtlCraft02", "btl_monster_create", 0, 65511, "MakeCopy"},
+		{"AniBtlCraft02", "AniBtlCraft02_ShadowStelth", 0, 59901, "ShadeAndLetGo"},
+		{"AniBtlCraft02", "chr_status_set", 1, 19, "LeaveCopy"},
+		{"AniBtlCraft02", "chr_move_to_chr_pos", 0, 65534, "StayHere"},
+		{"AniBtlCraft02", "chr_move_to", 0, 65516, "StayThere"},
+		{"AniBtlCraft01", "chr_info", 1, 41, "NobodyHolds"},
+		{"AniBtlCraft03", "chr_info", 1, 41, "NobodyHolds"},
+		{"AniBtlCraft04", "btl_check_condition", 1, 54, "GrowsBig"},
+		{"AniBtlCraft05", "btl_check_condition", 1, 55, "IsAPom"},
+		{"AniBtlSCraft00", "btl_check_condition", 1, 55, "IsAPom"},
 	},
 }
 
@@ -400,8 +478,81 @@ func inSequel(err error) error {
 // sequelFiles are the archives the app reads from the 2nd Chapter, without those in a language.
 var sequelFiles = []string{"asset_common_model", "asset_common_model_info", "vfx", "image", "voice", "voice_en"}
 
-// addSequel adds everything that isn't in a language. pac is the 1st Chapter's folder.
-func addSequel(files map[string][]byte, pac, sequel string, parts []*sequelPart) error {
+// games are the folders of the player's other games.
+type games struct{ sequel, horizon string }
+
+// has says if this person can be taken from one of them.
+func (g games) has(p *sequelPart) bool {
+	if p.newer {
+		return g.horizon != ""
+	}
+	return g.sequel != ""
+}
+
+// source is one of these games while its files are read.
+type source struct {
+	dir   string
+	newer *horizon
+	open  map[string]*archive
+}
+
+func openSource(dir string, newer bool) (*source, error) {
+	s := &source{dir: dir, open: map[string]*archive{}}
+	if newer {
+		h, err := openHorizon(dir)
+		if err != nil {
+			return nil, inHorizon(err)
+		}
+		s.newer = h
+	}
+	return s, nil
+}
+
+func (s *source) close() {
+	for _, a := range s.open {
+		a.close()
+	}
+	if s.newer != nil {
+		s.newer.close()
+	}
+}
+
+// wrong is an error about a file of this game.
+func (s *source) wrong(err error) error {
+	if s.newer != nil {
+		return inHorizon(err)
+	}
+	return inSequel(err)
+}
+
+// unknown is what to say if something in it isn't as expected.
+func (s *source) unknown() error {
+	if s.newer != nil {
+		return errUnknownHorizon
+	}
+	return errUnknownSequel
+}
+
+// archive returns one of its archives, by the name without ".pac". It stays open until the source is closed.
+func (s *source) archive(name string) (*archive, error) {
+	if a := s.open[name]; a != nil {
+		return a, nil
+	}
+	if s.newer != nil {
+		s.open[name] = s.newer.as(name)
+		return s.open[name], nil
+	}
+	a, err := openArchive(filepath.Join(s.dir, name+".pac"))
+	if err != nil {
+		return nil, inSequel(err)
+	}
+	s.open[name] = a
+	return a, nil
+}
+
+// addSequel adds everything that isn't in a language. pac is the 1st Chapter's folder, and from the game
+// that these parts come from.
+func addSequel(files map[string][]byte, pac string, from *source, parts []*sequelPart) error {
 	open := func(dir string, names ...string) (map[string]*archive, func(), error) {
 		out := map[string]*archive{}
 		done := func() {
@@ -424,35 +575,40 @@ func addSequel(files map[string][]byte, pac, sequel string, parts []*sequelPart)
 		return err
 	}
 	defer done()
-	later, done, err := open(sequel, sequelFiles...)
-	if err != nil {
-		return inSequel(err)
+	later := map[string]*archive{}
+	for _, n := range sequelFiles {
+		if later[n], err = from.archive(n); err != nil {
+			return err
+		}
 	}
-	defer done()
 
-	// add keeps to names that the 1st Chapter doesn't use, so nothing in it can change.
+	// add keeps to names that the 1st Chapter doesn't use, so nothing in it can change. Two of the other games
+	// can have different things with the same name too, and then one of them needs another name.
 	add := func(name string, b []byte) error {
 		for _, a := range old {
 			if _, there := a.files[name]; there {
 				return errUnknownGame
 			}
 		}
+		if had, there := files[name]; there && !bytes.Equal(had, b) {
+			return fmt.Errorf("there are two different files named %s", name)
+		}
 		files[name] = b
 		return nil
 	}
 	shaders := shaderNames(old["shader"])
 	// addPicture brings one along, unless the 1st Chapter has it.
-	addPicture := func(name string) error {
-		file := "asset/dx11/image/" + name + ".dds"
+	addPicture := func(name, as string) error {
+		file := "asset/dx11/image/" + as + ".dds"
 		if inGame(old["image"], files, file) {
 			return nil
 		}
-		b, err := later["image"].read(file)
-		if err == nil {
+		b, err := later["image"].read("asset/dx11/image/" + name + ".dds")
+		if err == nil && !bytes.HasPrefix(b, []byte("DDS ")) {
 			b, err = unLZ4(b)
 		}
 		if err != nil || !bytes.HasPrefix(b, []byte("DDS ")) {
-			return errUnknownSequel
+			return from.unknown()
 		}
 		files[file] = b
 		return nil
@@ -460,27 +616,27 @@ func addSequel(files map[string][]byte, pac, sequel string, parts []*sequelPart)
 	addSettings := func(model, as string) error {
 		b, err := later["asset_common_model_info"].read("asset/common/model_info/" + model + ".mi")
 		if err != nil || !bytes.HasPrefix(b, []byte("JSON")) {
-			return errUnknownSequel
+			return from.unknown()
 		}
 		files["asset/common/model_info/"+as+".mi"] = b
 		return nil
 	}
 	// addModel brings one along that is drawn, with its pictures.
-	addModel := func(name, as string) error {
+	addModel := func(name, as string, renamed func(string) string) error {
 		file := "asset/common/model/" + name + ".mdl"
 		b, err := later["asset_common_model"].read(file)
 		if err == nil {
 			b, err = oldModel(b, shaders)
 		}
 		if err != nil {
-			return inSequel(err)
+			return from.wrong(err)
 		}
 		for _, t := range modelPictures(b) {
-			if err := addPicture(t); err != nil {
+			if err := addPicture(t, renamed(t)); err != nil {
 				return err
 			}
 		}
-		return add("asset/common/model/"+as+".mdl", b)
+		return add("asset/common/model/"+as+".mdl", renamePictures(b, renamed))
 	}
 	for _, p := range parts {
 		for _, n := range p.drawn {
@@ -495,14 +651,14 @@ func addSequel(files map[string][]byte, pac, sequel string, parts []*sequelPart)
 				b, err = oldModel(b, nil)
 			}
 			if err != nil {
-				return inSequel(err)
+				return from.wrong(err)
 			}
 			if err := add("asset/common/model/"+p.renamed(p.clip+c)+".mdl", b); err != nil {
 				return err
 			}
 		}
 		for _, m := range p.models {
-			if err := addModel(m, p.renamed(m)); err != nil {
+			if err := addModel(m, p.renamed(m), p.renamed); err != nil {
 				return err
 			}
 		}
@@ -512,12 +668,12 @@ func addSequel(files map[string][]byte, pac, sequel string, parts []*sequelPart)
 			}
 		}
 		for _, n := range p.pictures {
-			if err := addPicture(n); err != nil {
+			if err := addPicture(n, n); err != nil {
 				return err
 			}
 		}
 		for _, n := range p.portraits {
-			if err := addPicture(n); err != nil {
+			if err := addPicture(n, n); err != nil {
 				return err
 			}
 			if strings.HasPrefix(n, "fc_") {
@@ -529,33 +685,65 @@ func addSequel(files map[string][]byte, pac, sequel string, parts []*sequelPart)
 				files[file] = b
 			}
 		}
-		for _, e := range p.effects {
-			name := "vfx/battle/" + e + ".vfx"
-			b, err := later["vfx"].read(name)
-			if err != nil || !bytes.HasPrefix(b, []byte("JSON")) {
-				return errUnknownSequel
+		if p.art != nil {
+			if err := p.art.add(files, later["image"]); err != nil {
+				return from.wrong(err)
 			}
-			if err := add(name, b); err != nil {
-				return err
+		}
+		for _, e := range p.effects {
+			if !strings.Contains(e, "/") {
+				e = "battle/" + e
+			}
+			b, err := later["vfx"].read("vfx/" + e + ".vfx")
+			if err != nil || !bytes.HasPrefix(b, []byte("JSON")) {
+				return from.unknown()
+			}
+			if b, err = solidMarks(b); err != nil {
+				return from.unknown()
+			}
+			if l, there := p.clear[e]; there {
+				if b, err = clearPart(b, l); err != nil {
+					return from.unknown()
+				}
 			}
 			// Bring along the models and pictures it uses that the 1st Chapter doesn't have.
 			for _, w := range fileWords(b) {
 				model, info, picture := "asset/common/model/"+w+".mdl", "asset/common/model_info/"+w+".mi", "asset/dx11/image/"+w+".dds"
-				if _, there := later["asset_common_model"].files[model]; there && !inGame(old["asset_common_model"], files, model) {
-					if err := addModel(w, w); err != nil {
+				if _, there := later["asset_common_model"].files[model]; there {
+					as := p.renamed(w)
+					if as != w { // it stays where it is in the file, so the name has to be as long
+						if len(as) != len(w) {
+							return errFormat
+						}
+						b = bytes.ReplaceAll(b, []byte(w+"\x00"), []byte(as+"\x00"))
+					}
+					if inGame(old["asset_common_model"], files, "asset/common/model/"+as+".mdl") {
+						continue
+					}
+					if err := addModel(w, as, p.renamed); err != nil {
 						return err
 					}
 					if _, there := later["asset_common_model_info"].files[info]; there {
-						if err := addSettings(w, w); err != nil {
+						if err := addSettings(w, as); err != nil {
 							return err
 						}
 					}
 				}
 				if _, there := later["image"].files[picture]; there {
-					if err := addPicture(w); err != nil {
+					as := p.renamed(w)
+					if as != w {
+						if len(as) != len(w) {
+							return errFormat
+						}
+						b = bytes.ReplaceAll(b, []byte(w+"\x00"), []byte(as+"\x00"))
+					}
+					if err := addPicture(w, as); err != nil {
 						return err
 					}
 				}
+			}
+			if err := add("vfx/"+p.renamed(e)+".vfx", b); err != nil {
+				return err
 			}
 		}
 	}
@@ -566,6 +754,9 @@ func addSequel(files map[string][]byte, pac, sequel string, parts []*sequelPart)
 func (p *sequelPart) renamed(name string) string {
 	if rest, there := strings.CutPrefix(name, p.was); there && p.was != "" && (rest == "" || strings.HasPrefix(rest, "_m_")) {
 		return p.now + rest
+	}
+	if n, there := p.names[name]; there {
+		return n
 	}
 	return name
 }
@@ -611,7 +802,7 @@ func tableOf(files map[string][]byte, a *archive, name string) (*table, error) {
 }
 
 // addVoices adds his voice lines to the table of one language, and the recordings of both.
-func (p *sequelPart) addVoices(files map[string][]byte, dir string, tables, laterTables *archive, sequel string) error {
+func (p *sequelPart) addVoices(files map[string][]byte, dir string, tables, laterTables *archive, game *source) error {
 	const (
 		file, text = 8, 32
 		size       = 40
@@ -635,7 +826,7 @@ func (p *sequelPart) addVoices(files map[string][]byte, dir string, tables, late
 	}
 	from, rows, err := open(nil, laterTables)
 	if err != nil {
-		return inSequel(err)
+		return game.wrong(err)
 	}
 	var more [][]byte
 	var names []string
@@ -647,32 +838,32 @@ func (p *sequelPart) addVoices(files map[string][]byte, dir string, tables, late
 		n := bytes.Clone(r)
 		name := from.at(r, file)
 		names = append(names, name)
+		name = p.spoken(name)
 		le.PutUint64(n, id+p.up)
 		le.PutUint64(n[file:], mine.text(name))
 		le.PutUint64(n[text:], mine.text(from.at(r, text)))
 		more = append(more, n)
 	}
 	if len(more) != len(p.voices) {
-		return errUnknownSequel
+		return game.unknown()
 	}
 	if err := mine.add("VoiceTableData", size, more...); err != nil {
 		return err
 	}
 	files[dir+"t_voice.tbl"] = mine.b
 	for _, spoken := range []string{"voice", "voice_en"} {
-		a, err := openArchive(filepath.Join(sequel, spoken+".pac"))
+		a, err := game.archive(spoken)
 		if err != nil {
-			return inSequel(err)
+			return err
 		}
-		defer a.close()
 		for _, n := range names {
-			path := spoken + "/wav/" + n + ".wav"
+			path := spoken + "/wav/" + p.spoken(n) + ".wav"
 			if files[path] != nil {
 				continue
 			}
-			b, err := a.read(path)
+			b, err := a.read(spoken + "/wav/" + n + ".wav")
 			if err != nil || !bytes.HasPrefix(b, []byte("RIFF")) {
-				return errUnknownSequel
+				return game.unknown()
 			}
 			files[path] = b
 		}
@@ -680,9 +871,22 @@ func (p *sequelPart) addVoices(files map[string][]byte, dir string, tables, late
 	return nil
 }
 
-// addCalls adds what he says when something happens in a fight. The rows are copies of one of someone
-// else, with his lines in them.
+// spoken returns the name that the file with a voice line has here.
+func (p *sequelPart) spoken(name string) string {
+	if _, rest, there := strings.Cut(name, "_"); there && p.shoutsAs != "" {
+		return p.shoutsAs + "_" + rest
+	}
+	return name
+}
+
+// addCalls adds what he says when something happens in a fight.
 func (p *sequelPart) addCalls(files map[string][]byte, dir string, tables *archive, from, to uint32) error {
+	return addShouts(files, dir, tables, from, to, p.calls, p.up)
+}
+
+// addShouts adds lines for a voice. The rows are copies of one of someone else, or of his own if he has
+// some, with his lines in them.
+func addShouts(files map[string][]byte, dir string, tables *archive, from, to uint32, calls []shout, up uint64) error {
 	const (
 		size                                    = 88
 		with, kind, lines, count, odds, chances = 4, 12, 48, 56, 72, 80
@@ -697,27 +901,26 @@ func (p *sequelPart) addCalls(files map[string][]byte, dir string, tables *archi
 	}
 	var like []byte
 	for _, r := range rows {
-		switch le.Uint32(r) {
-		case to:
+		id := le.Uint32(r)
+		if id == to && (from != to || slices.ContainsFunc(calls, func(c shout) bool { return c.kind == le.Uint32(r[kind:]) })) {
 			return errUnknownGame
-		case from:
-			if like == nil {
-				like = bytes.Clone(r)
-			}
+		}
+		if id == from && like == nil {
+			like = bytes.Clone(r)
 		}
 	}
 	if like == nil || le.Uint32(like[with:]) != anyone || le.Uint64(like[count:]) != 1 || le.Uint64(like[chances:]) != 1 {
 		return errUnknownGame
 	}
 	var more [][]byte
-	for _, c := range p.calls {
+	for _, c := range calls {
 		n := bytes.Clone(like)
 		le.PutUint32(n, to)
 		le.PutUint32(n[with:], c.with)
 		le.PutUint32(n[kind:], c.kind)
 		var ids []byte
 		for _, l := range c.lines {
-			ids = le.AppendUint32(ids, uint32(l+p.up))
+			ids = le.AppendUint32(ids, uint32(l+up))
 		}
 		le.PutUint64(n[lines:], t.data(ids))
 		if len(c.lines) > 1 { // one of them, each as often as the others
@@ -743,18 +946,18 @@ func (p *sequelPart) graftMoves(b []byte, from *archive, dir string) ([]byte, er
 	}{{p.script, p.moves}, {"ani/sound_ani.dat", p.sounds}} {
 		s, err := from.script(dir + part.file)
 		if err != nil {
-			return nil, inSequel(err)
+			return nil, p.wrong(err)
 		}
 		base, err := openScript(b)
 		if err != nil {
 			return nil, err
 		}
 		if b, err = p.graft(base, s, part.names, sum); err != nil {
-			return nil, inSequel(err)
+			return nil, p.wrong(err)
 		}
 	}
 	if got := hex.EncodeToString(sum.Sum(nil)); len(p.print) < 8 || !strings.HasPrefix(got, p.print) {
-		return nil, fmt.Errorf("%w (%s)", errUnknownSequel, got[:8])
+		return nil, fmt.Errorf("%w (%s)", p.wrong(errFormat), got[:8])
 	}
 	return b, nil
 }
@@ -763,10 +966,18 @@ func (p *sequelPart) graftMoves(b []byte, from *archive, dir string) ([]byte, er
 func (p *sequelPart) craftNames(from *archive, dir string) (map[string]string, error) {
 	s, err := from.script(dir + p.fight)
 	if err != nil {
-		return nil, inSequel(err)
+		return nil, p.wrong(err)
 	}
 	m, err := crafts(s)
-	return m, inSequel(err)
+	return m, p.wrong(err)
+}
+
+// wrong is an error about a file of the game that he is from.
+func (p *sequelPart) wrong(err error) error {
+	if p.newer {
+		return inHorizon(err)
+	}
+	return inSequel(err)
 }
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }

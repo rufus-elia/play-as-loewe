@@ -1,0 +1,34 @@
+// A few calls like those in the scripts of Trails beyond the Horizon, with the numbers they have there.
+prelude fn flag = return system[0,0](num) calls {
+};
+prelude fn set_flag = system[0,1](num) calls {
+};
+prelude fn btl_damage = system[13,0](num, num) calls {
+};
+prelude fn effect_load = system[14,0](num, num, str, num = 0) calls {
+};
+prelude fn effect_play = system[14,2](num, num, num = -2, num = 0, num = 0.0, num = -1) calls {
+};
+prelude fn terminate = system[0,4](num, num) calls {
+};
+prelude fn ui_create_cutin = system[23,13](num, num, num = -1) calls {
+};
+prelude fn sound_play_voice = system[6,7](num, num) calls {
+};
+
+fn Cut() {
+	set_flag(5304);
+	if flag(5304) {
+		sound_play_voice(65534, 2828);
+	}
+	system[0,3](65534, 5, "sound_ani.SeBattleChr5117", 7);
+	terminate(65534, 5);
+	effect_load(65534, 5031, "battle/x", 1);
+	effect_play(65534, 33, 30);
+	effect_play(65535, 75, 124);
+	ui_create_cutin(10, 3, 8);
+	btl_damage(65516, 65534);
+	btlcom.AniBtlCraftEnd();
+	btlcom.AniBtlCraftBegin();
+	return;
+}

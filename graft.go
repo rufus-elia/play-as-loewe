@@ -18,6 +18,12 @@ func (p *sequelPart) graft(base, from *script, names []string, sum hash.Hash) ([
 	for _, d := range p.detours {
 		from = from.detour(d)
 	}
+	if p.newer {
+		var err error
+		if from, err = from.oldCommands(); err != nil {
+			return nil, err
+		}
+	}
 	var take []int
 	for _, n := range names {
 		i := from.find(n)
@@ -293,6 +299,16 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 		// Changes the values of a call, of which there are n: get and put read and write one of them.
 		change := func(group, command, fn, n int, get func(k int) (int, bool), put func(k, v int)) error {
 			which := "" // for each value: an effect, a place, a voice line, or clips
+			if p.newer {
+				if fn >= 0 && (s.funcs[fn].name == "AniBtlHitEffect" || s.funcs[fn].name == "effect_play_fattack") {
+					return nil // this app has its own, which does it
+				}
+				if group == 0 && command == startAction || fn >= 0 && s.funcs[fn].name == "terminate" {
+					if v, ok := get(1); ok && v == 5 { // where sounds run. Fighters only have 0 to 4 here
+						put(1, 4)
+					}
+				}
+			}
 			switch {
 			case fn >= 0:
 				switch name := s.funcs[fn].name; {
@@ -352,11 +368,17 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 					picks = true
 					continue
 				case !ok:
+				case w == 'e' && p.newer:
+					v, ok = horizonEffect(v)
+				case w == 's' && p.newer: // the places are the same
 				case w == 'e':
 					v, ok = oldEffect(v)
 				case w == 's':
 					v, ok = oldPlace(v)
 				case w == 'v':
+					if v == 0 && p.newer { // a slip in Yun's: a list of lines that begins like the command for one at a place
+						v, _ = get(n - 1)
+					}
 					v, ok = v+int(p.up), slices.Contains(p.voices, uint64(v))
 				}
 				if !ok {
@@ -431,6 +453,24 @@ func (p *sequelPart) oldNumbers(s *script, n int) error {
 			}
 		}
 	}
+	// Some actions of other scripts are his own here.
+	for i := range n {
+		ops, err := s.ops(i)
+		if err != nil {
+			return err
+		}
+		for _, o := range ops {
+			if o.kind != opNamed {
+				continue
+			}
+			from := s.text(le.Uint32(s.b[o.at+1:])) + "." + s.text(le.Uint32(s.b[o.at+5:]))
+			if to, mine := strings.CutPrefix(p.texts[from], "this."); mine {
+				le.PutUint32(s.b[o.at+1:], textVal(uint32(len(s.b))))
+				le.PutUint32(s.b[o.at+5:], textVal(uint32(len(s.b)+5)))
+				s.b = append(append(append(s.b, "this\x00"...), to...), 0)
+			}
+		}
+	}
 	// His sounds are in his own script here, and some names are others.
 	b, err := s.retext(func(t string) string {
 		if n, there := strings.CutPrefix(t, "sound_ani."); there && slices.Contains(p.sounds, n) {
@@ -494,6 +534,7 @@ func (p *sequelPart) checkMoves(modules map[string]*script) error {
 }
 
 const (
+	startAction  = 3  // of group 0: starts an action beside this one
 	releaseClips = 36 // chr_release_animeclip_group
 	playVoices   = 34 // one of these voice lines
 	playVoicesAt = 35 // the same, after four more values
@@ -520,7 +561,7 @@ func oldEffect(n int) (int, bool) {
 }
 
 // morePlaces are those the 1st Chapter has no room for where the others go. Here, arts use them.
-var morePlaces = []int{86, 88, 90, 95, 87, 89, 91, 46, 47, 48, 93}
+var morePlaces = []int{86, 88, 90, 95, 87, 89, 91, 46, 47, 48, 93, 49}
 
 // oldPlace does the same for the place an effect plays in. There can only be one in each.
 func oldPlace(n int) (int, bool) {
@@ -539,6 +580,66 @@ func oldPlace(n int) (int, bool) {
 		return 70, true
 	case n >= 213 && n < 257: // on a fighter, such as the one for sleep
 		return n - 100, true
+	}
+	return 0, false
+}
+
+// movedCommands are the commands that have another number in Trails beyond the Horizon, by group and number,
+// as far as Shizuna needs them. Found by comparing what the scripts of both games call them.
+var movedCommands = map[[2]byte][2]byte{
+	{1, 188}: {1, 186}, {1, 191}: {1, 189}, {1, 204}: {1, 201},
+	{13, 14}: {13, 13}, {13, 15}: {13, 14}, {13, 23}: {13, 22}, {13, 25}: {13, 24}, {13, 26}: {13, 25}, {13, 28}: {13, 27}, {13, 35}: {13, 31},
+	{13, 36}: {13, 32}, {13, 42}: {13, 38}, {13, 43}: {13, 39}, {13, 51}: {13, 47}, {13, 52}: {13, 48}, {13, 60}: {13, 56}, {13, 78}: {13, 70},
+	{13, 90}: {13, 80}, {13, 91}: {13, 81}, {13, 106}: {13, 96}, {13, 128}: {13, 105},
+	{19, 12}: {19, 11}, {19, 13}: {19, 12}, {19, 14}: {19, 13}, {19, 16}: {19, 15}, {19, 17}: {19, 16}, {19, 23}: {19, 20}, {19, 24}: {19, 21}, {19, 31}: {19, 25},
+	{23, 13}: {22, 11}, {23, 14}: {22, 12}, {23, 15}: {22, 13}, {23, 17}: {22, 15}, {23, 18}: {22, 16}, {23, 25}: {22, 22}, {23, 28}: {22, 25},
+}
+
+// oldCommands gives the commands of a script of that game the numbers they have in the 1st Chapter.
+func (s *script) oldCommands() (*script, error) {
+	out := &script{b: bytes.Clone(s.b), funcs: s.funcs, globals: s.globals}
+	for i, f := range s.funcs {
+		ops, err := s.ops(i)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range ops {
+			if o.kind != opSystem {
+				continue
+			}
+			if to, there := movedCommands[[2]byte(s.b[o.at+1:o.at+3])]; there {
+				copy(out.b[o.at+1:], to[:])
+			}
+		}
+		for c := range int(f.calls) {
+			e := s.b[int(f.callsAt)+callSize*c:]
+			if int32(le.Uint32(e)) >= 0 || le.Uint16(e[4:]) != callSystem || le.Uint16(e[6:]) < 2 {
+				continue
+			}
+			at := int(le.Uint32(e[8:]))
+			if to, there := movedCommands[[2]byte{s.b[at], s.b[at+8]}]; there {
+				le.PutUint32(out.b[at:], 1<<30|uint32(to[0]))
+				le.PutUint32(out.b[at+8:], 1<<30|uint32(to[1]))
+			}
+		}
+	}
+	return out, nil
+}
+
+// horizonEffect returns the number of an effect of that game. Those everyone shares are 100 lower there. The
+// ones for one craft or the S-Craft are 10 higher, and the few a fighter keeps are the same.
+func horizonEffect(n int) (int, bool) {
+	switch {
+	case n == 33, n == 43, n == 63, n == 64:
+		return n + 100, true
+	case n == 42, n == 5020: // two that are shared there and not here. Shizuna keeps them herself
+		return map[int]int{42: 5017, 5020: 5015}[n], true
+	case n == 75, n == 76: // the light behind her before the S-Craft. Only that uses these numbers
+		return n + 4959, true
+	case n >= 5000 && n < 5015, n == 5019:
+		return n, true
+	case n >= 5030 && n < 5046, n >= 5070 && n < 5086:
+		return n - 10, true
 	}
 	return 0, false
 }

@@ -13,15 +13,16 @@
   <button id="settingsBtn">Settings</button>
 </header>
 <div id="notice" class="notice" role="status" hidden></div>
+<p id="reading" class="reading" role="status">Reading your game files. With everyone switched on, that takes a few seconds.</p>
 <main id="main" hidden>
   <section class="say" aria-live="polite">
     <h2 id="headline"></h2>
     <p id="text"></p>
     <div id="who"></div>
-    <p id="needs" hidden>Walter, Luciola, Mueller and Renne are made from Trails in the Sky 2nd Chapter. You need that game on this PC for them.</p>
+    <p id="needs" hidden></p>
     <div class="actions" id="actions"></div>
   </section>
-  <svg class="swords" viewBox="0 0 240 770" aria-hidden="true">
+  <svg class="swords" viewBox="0 0 240 818" aria-hidden="true">
     <defs>
       <linearGradient id="ember" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#ffe3a6"/><stop offset=".35" stop-color="#f3a24f"/><stop offset=".75" stop-color="#d9512f"/><stop offset="1" stop-color="#8f2230"/>
@@ -76,6 +77,26 @@
       <path class="steel" d="M128-452C-60-560-330-440-372-120C-300-300-130-376 88-330z"/>
       <path class="lit" d="M128-452C-60-560-330-440-372-120C-300-300-130-376 88-330z" fill="url(#frost)"/>
       <circle class="hilt" cx="108" cy="-388" r="44"/>
+    </g>
+    <g id="sword-shizuna" transform="translate(120 450) rotate(86) scale(.54)">
+      <ellipse class="lit" cx="0" cy="10" rx="70" ry="190" fill="url(#sky)"/>
+      <path class="steel" d="M-9-70h16c14 90 12 190-14 262-5 14-12 24-20 32 3-14 5-28 6-42 12-84 18-168 12-252z"/>
+      <path class="edge" d="M2-70h5c14 90 12 190-14 262-5 14-12 24-20 32 11-18 17-40 21-66 13-76 16-154 8-228z"/>
+      <path class="lit" d="M-9-70h16c14 90 12 190-14 262-5 14-12 24-20 32 3-14 5-28 6-42 12-84 18-168 12-252z" fill="url(#frost)"/>
+      <path class="hilt" d="M-9-178h16v96H-9zM-26-84h50q5 0 5 5t-5 5h-50q-5 0-5-5t5-5z"/>
+    </g>
+    <g id="sword-yun" transform="translate(122 768) rotate(86) scale(.54)">
+      <ellipse class="lit" cx="0" cy="10" rx="80" ry="190" fill="url(#glow)"/>
+      <path class="steel" d="M-8-62h15c14 88 11 184-15 254-5 14-11 24-19 32 3-14 5-28 6-42 12-82 17-164 13-244z"/>
+      <path class="lit" d="M-8-62h15c14 88 11 184-15 254-5 14-11 24-19 32 3-14 5-28 6-42 12-82 17-164 13-244z" fill="url(#ember)"/>
+      <path class="hilt" d="M-10-184h18q3 0 3 3v119h-24v-119q0-3 3-3z"/>
+      <path class="hilt" d="M34-184h20q3 0 3 3c14 124 14 236-12 372-1 6-6 9-12 8l-8-2c-4-1-6-4-5-9 24-128 24-248 11-369 0-2 1-3 3-3z"/>
+    </g>
+    <g id="sword-bleublanc" transform="translate(48 616) scale(.66)">
+      <ellipse class="lit" cy="-34" rx="104" ry="84" fill="url(#light)"/>
+      <g transform="rotate(-24)"><path class="steel card" d="M-25-104h50q6 0 6 6v72q0 6-6 6h-50q-6 0-6-6v-72q0-6 6-6z"/><path class="lit card" d="M-25-104h50q6 0 6 6v72q0 6-6 6h-50q-6 0-6-6v-72q0-6 6-6z" fill="url(#dawn)"/><path class="pip" d="M0-82l13 20-13 20-13-20z"/></g>
+      <path class="steel card" d="M-25-112h50q6 0 6 6v72q0 6-6 6h-50q-6 0-6-6v-72q0-6 6-6z"/><path class="lit card" d="M-25-112h50q6 0 6 6v72q0 6-6 6h-50q-6 0-6-6v-72q0-6 6-6z" fill="url(#dawn)"/><path class="pip" d="M0-52c-20-15-20-32-9-34 5-1 8 3 9 7 1-4 4-8 9-7 11 2 11 19-9 34z"/>
+      <g transform="rotate(24)"><path class="steel card" d="M-25-104h50q6 0 6 6v72q0 6-6 6h-50q-6 0-6-6v-72q0-6 6-6z"/><path class="lit card" d="M-25-104h50q6 0 6 6v72q0 6-6 6h-50q-6 0-6-6v-72q0-6 6-6z" fill="url(#dawn)"/><path class="pip" d="M0-84c-18 16-20 30-9 32 4 1 7-1 8-4l-3 12h8l-3-12c1 3 4 5 8 4 11-2 9-16-9-32z"/></g>
     </g>
   </svg>
   <section id="savesBox" hidden>

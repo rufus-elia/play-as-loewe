@@ -23,10 +23,13 @@ import (
 // counts as unpacked already):
 //
 //	0x000000  u32 version, u32 always 2, u32 checksum of everything after it
+//	0x00000C  the flags of the story, one bit each
 //	0x04144C  4 parties of 392 bytes: u32 leader, u32 limit, 64 x u16 character ID, 64 x u32 flags
 //	0x1022F0  100 character records of 664 bytes: u32 character ID, quartz at 556, gear at 604
 const (
 	payloadSize = 0x1F4008
+	flagsAt     = 0xC
+	asideAt     = 31200 // plus the ID: a flag that party.ing sets while a story member sits out
 	partiesAt   = 0x4144C
 	partySize   = 0x188
 	recordsAt   = 0x1022F0
@@ -92,6 +95,17 @@ func (who *person) hasGear(p []byte) bool {
 	return false
 }
 
+// someoneSitsOut reports whether the player set one of the game's own members aside. Without this mod
+// that person can't fight until the story brings them back.
+func someoneSitsOut(p []byte) bool {
+	for id := 1; id < 8; id++ {
+		if p[flagsAt+(asideAt+id)/8]>>((asideAt+id)%8)&1 != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 type saveInfo struct {
 	Slot  string   `json:"slot"`
 	Title string   `json:"title"`
@@ -100,6 +114,7 @@ type saveInfo struct {
 	Stamp string   `json:"stamp"` // changes whenever the file does
 	Party []string `json:"party"` // who is in the party
 	Gear  []string `json:"gear"`  // who isn't, but still has some of the player's gear
+	Aside bool     `json:"aside"` // a story member sits out
 }
 
 func tidy(s string) string { return strings.Join(strings.Fields(s), " ") }
@@ -152,7 +167,7 @@ func (a *app) savesWithPeople(dir string) (list []saveInfo, unread int, err erro
 				continue
 			}
 			f = found{stamp: stamp}
-			i := saveInfo{Slot: e.Name(), Stamp: stamp, Party: []string{}, Gear: []string{}}
+			i := saveInfo{Slot: e.Name(), Stamp: stamp, Party: []string{}, Gear: []string{}, Aside: someoneSitsOut(b)}
 			for _, p := range people {
 				if p.inParty(b) {
 					i.Party = append(i.Party, p.key)
@@ -160,7 +175,7 @@ func (a *app) savesWithPeople(dir string) (list []saveInfo, unread int, err erro
 					i.Gear = append(i.Gear, p.key)
 				}
 			}
-			if len(i.Party)+len(i.Gear) > 0 {
+			if len(i.Party)+len(i.Gear) > 0 || i.Aside {
 				i = readInfo(filepath.Dir(file), i, st.ModTime())
 				f.info = &i
 			}

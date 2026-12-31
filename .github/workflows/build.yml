@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
-          cache: false # one small dependency
+          cache: false # few small dependencies
 
       - name: Vet and test
         run: |

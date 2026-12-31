@@ -70,6 +70,10 @@ prelude fn party_get_chr_count = return system[12,8](num = -1) calls {
 };
 prelude fn party_get_chrid = return system[12,7](num, num = -1) calls {
 };
+prelude fn party_insert = system[12,13](num, num, num = -1, num = 0) calls {
+};
+prelude fn party_is_attacker = return system[12,10](num, num = -1) calls {
+};
 prelude fn party_is_join = return system[12,5](num, num = -1) calls {
 };
 prelude fn party_is_leader = return system[12,11](num, num = -1) calls {
@@ -79,6 +83,8 @@ prelude fn party_join = system[12,1](num, num = -1, num = 0) calls {
 prelude fn party_separate = system[12,2](num, num = -1) calls {
 };
 prelude fn party_set_leader = system[12,3](num, num = -1) calls {
+};
+prelude fn party_set_no_playable = system[12,17](num, num, num = -1) calls {
 };
 prelude fn reset_flag = system[0,2](num) calls {
 };
@@ -91,13 +97,13 @@ prelude fn wait_prompt = system[5,1]() calls {
 prelude fn party_get_current = return system[12,24]() calls {
 };
 
-// Loewe, Richard, Walter, Luciola, Mueller and Renne join and leave the party with the story.
+// Loewe, Richard, Walter, Luciola, Mueller, Renne, Bleublanc, Shizuna and Yun join and leave the party with the story.
 //
 // The app links this into the player's own copy of scena/system. The game runs
 // DebugProc at the end of every map load, and its own version is empty.
 //
-// 117 is Loewe, 158 is Richard, 159 is Walter, 160 is Luciola, 161 is Mueller and 162 is Renne. 950 to 955
-// are their weapons.
+// 117 is Loewe, 158 is Richard, 159 is Walter, 160 is Luciola, 161 is Mueller, 162 is Renne,
+// 163 is Bleublanc, 164 is Shizuna and 165 is Yun. 950 to 955 and 957 to 959 are their weapons.
 
 // The app puts a 1 here if the player wants him in the party, and a 0 if not.
 fn LoeweWanted() {
@@ -124,6 +130,18 @@ fn RenneWanted() {
 	return 90162;
 }
 
+fn BleublancWanted() {
+	return 90163;
+}
+
+fn ShizunaWanted() {
+	return 90164;
+}
+
+fn YunWanted() {
+	return 90165;
+}
+
 // 1 if Loewe is the one from the 2nd Chapter, who knows two more crafts.
 fn LoeweIsLater() {
 	return 90002;
@@ -134,7 +152,7 @@ fn DebugProc() {
 	if flag(48) { // a story scene is running
 		return;
 	}
-	var var0 = WhoIsHere();
+	var var0 = WhoIsHere() + 512 * WhoSitsOut();
 	if !LoeweWanted() {
 		GoHome(117, 950);
 	}
@@ -153,18 +171,49 @@ fn DebugProc() {
 	if !RenneWanted() {
 		GoHome(162, 955);
 	}
+	if !BleublancWanted() {
+		GoHome(163, 957);
+	}
+	if !ShizunaWanted() {
+		GoHome(164, 958);
+	}
+	if !YunWanted() {
+		GoHome(165, 959);
+	}
 	KeepList();
 	Gather();
-	if WhoIsHere() != var0 {
+	if WhoIsHere() + 512 * WhoSitsOut() != var0 {
 		party_apply_charas(32); // once for all: this loads and places them
 	}
 	return;
+}
+
+fn AnyoneWanted() {
+	return LoeweWanted() || RichardWanted() || WalterWanted() || LuciolaWanted() || MuellerWanted() || RenneWanted() || BleublancWanted() || ShizunaWanted() || YunWanted();
 }
 
 // Everyone who should be in the party joins, and those who shouldn't step out.
 fn Gather() {
 	if party_get_current() != 0 {
 		return;
+	}
+	var var1 = WhoLeads();
+	Together();
+	reset_flag(31199);
+	if !AnyoneWanted() {
+		Forget();
+		Lead(var1);
+		return;
+	}
+	if MayCome() {
+		var var2 = 1;
+		while var2 < 8 {
+			if flag(31210 + var2) && MaySitOut(var2) {
+				party_set_no_playable(var2, 1, 0);
+				set_flag(31200 + var2);
+			}
+			var2 = var2 + 1;
+		}
 	}
 	var var0 = FreePlaces();
 	if LoeweWanted() {
@@ -183,16 +232,257 @@ fn Gather() {
 		var0 = var0 - ComeAlong(161, 954, var0);
 	}
 	if RenneWanted() {
-		ComeAlong(162, 955, var0);
+		var0 = var0 - ComeAlong(162, 955, var0);
+	}
+	if BleublancWanted() {
+		var0 = var0 - ComeAlong(163, 957, var0);
+	}
+	if ShizunaWanted() {
+		var0 = var0 - ComeAlong(164, 958, var0);
+	}
+	if YunWanted() {
+		ComeAlong(165, 959, var0);
+	}
+	var var3 = 0;
+	var var4 = 0;
+	while var3 < 8 { // the game puts someone who comes back behind followers, where nobody fights
+		if Ready(var3) && !party_is_attacker(var3, 0) && var4 < 8 {
+			party_separate(var3, 0);
+			party_join(var3, 0, 0);
+			var4 = var4 + 1;
+			var3 = -1; // that can push another one out of the first four, so look at all again
+		}
+		var3 = var3 + 1;
+	}
+	BackInPlace(var1);
+	return;
+}
+
+// Story members who sit out. The player can choose them (flags 31211 to 31217 for the IDs 1 to 7), so
+// that people of this mod fit in when the party is full. The game has a mark for members who are in the
+// party but can't fight (64), and the story uses it too. Flags 31201 to 31207 say where it is ours. For
+// each story scene the party is put back to how the story knows it, so scenes see and change only marks
+// of their own.
+fn WhoSitsOut() {
+	var var0 = 0;
+	var var1 = 1;
+	while var1 < 8 {
+		if flag(31200 + var1) {
+			var0 = var0 + Bit(var1 - 1);
+		}
+		var1 = var1 + 1;
+	}
+	return var0;
+}
+
+// Is this one of the game's own members, and could fight now?
+fn Ready(arg0: num) {
+	if !party_is_join(arg0, 0) || party_check_flag(arg0, 64, 0) {
+		return 0;
+	}
+	if party_check_flag(arg0, 1, 0) || party_check_flag(arg0, 2, 0) || party_check_flag(arg0, 512, 0) || party_check_flag(arg0, 1024, 0) {
+		return 0;
+	}
+	return 1;
+}
+
+fn HowManyReady() {
+	var var0 = 0;
+	var var1 = 0;
+	while var1 < 8 {
+		var0 = var0 + Ready(var1);
+		var1 = var1 + 1;
+	}
+	return var0;
+}
+
+// Estelle always fights, and Joshua if she isn't there.
+fn MaySitOut(arg0: num) {
+	if !Ready(arg0) || arg0 == 0 {
+		return 0;
+	}
+	if arg0 == 1 && !Ready(0) {
+		return 0;
+	}
+	return 1;
+}
+
+// Everyone who sits out comes back. The story never has more than four, so if there would be five, the
+// mark is not ours anymore: the player chose others in the last dungeon.
+fn Together() {
+	var var0 = 1;
+	while var0 < 8 {
+		if flag(31200 + var0) {
+			reset_flag(31200 + var0);
+			if party_is_join(var0, 0) && party_check_flag(var0, 64, 0) && HowManyReady() < 4 {
+				party_separate(var0, 0); // and joins again without the mark, before any followers
+				party_join(var0, 0, 0);
+			}
+		}
+		var0 = var0 + 1;
 	}
 	return;
+}
+
+// Nothing of this stays in the save.
+fn Forget() {
+	var var0 = 1;
+	while var0 < 8 {
+		reset_flag(31210 + var0);
+		var0 = var0 + 1;
+	}
+	return;
+}
+
+fn WhoLeads() {
+	var var0 = party_get_chr_count(0);
+	var var1 = 0;
+	while var1 < var0 {
+		var var2 = party_get_chrid(var1, 0);
+		if party_is_leader(var2, 0) {
+			return var2;
+		}
+		var1 = var1 + 1;
+	}
+	return 65535;
+}
+
+// The game keeps the leader's place and not who it is. If this one can't lead, Estelle or Joshua does,
+// and without them the first who can.
+fn Lead(arg0: num) {
+	if !party_is_join(arg0, 0) || !party_is_attacker(arg0, 0) {
+		arg0 = 0;
+		if !Ready(0) {
+			arg0 = 1;
+		}
+		var var0 = party_get_chr_count(0) - 1;
+		while var0 >= 0 && !Ready(0) && !Ready(1) {
+			if party_is_attacker(party_get_chrid(var0, 0), 0) {
+				arg0 = party_get_chrid(var0, 0);
+			}
+			var0 = var0 - 1;
+		}
+	}
+	if party_is_join(arg0, 0) && !party_is_leader(arg0, 0) {
+		party_set_leader(arg0, 0);
+	}
+	return;
+}
+
+// A story scene begins. The game's own function has another name now.
+fn OnEventBegin(arg0: num, arg1: num = 0) {
+	ForTheStory();
+	system.OnEventBeginOfGame(arg0, arg1);
+	return;
+}
+
+// And here it ends, right before the game puts the party on the map or starts a fight.
+fn OnEventEnd1(arg0: num = 0) {
+	if party_get_current() == 0 && (flag(31199) || HowManyReady() + HowMany(WhoIsHere()) > 4) {
+		Gather();
+	}
+	system.OnEventEnd1OfGame(arg0);
+	return;
+}
+
+fn ForTheStory() {
+	if WhoSitsOut() == 0 || party_get_current() != 0 {
+		return;
+	}
+	var var0 = WhoLeads();
+	set_flag(31199);
+	Together();
+	var var1 = HowMany(WhoIsHere()) - FreePlaces(); // so many are too many
+	var var2 = party_get_chr_count(0) - 1;
+	while var1 > 0 && var2 >= 0 {
+		var var3 = party_get_chrid(var2, 0);
+		if IsOurs(var3) {
+			set_flag(31300 + var3); // right back, in the same place
+			var var4 = var2;
+			if var4 >= 2 {
+				set_flag(31501 + 2 * var3);
+				var4 = var4 - 2;
+			} else {
+				reset_flag(31501 + 2 * var3);
+			}
+			if var4 == 1 {
+				set_flag(31500 + 2 * var3);
+			} else {
+				reset_flag(31500 + 2 * var3);
+			}
+			if var3 == var0 {
+				set_flag(31900 + var3);
+			}
+			party_separate(var3, 0);
+			var1 = var1 - 1;
+		}
+		var2 = var2 - 1;
+	}
+	Lead(var0);
+	return;
+}
+
+fn IsOurs(arg0: num) {
+	return arg0 == 117 || arg0 >= 158 && arg0 <= 165;
+}
+
+// Those who stepped out for a story scene stand where they stood before, and lead if they did.
+fn BackInPlace(arg0: num) {
+	var var0 = 0;
+	var var1 = 0;
+	while var0 < 9 {
+		var1 = OurId(var0);
+		if flag(31300 + var1) && party_is_join(var1, 0) {
+			party_separate(var1, 0);
+			set_flag(31400 + var1);
+		}
+		reset_flag(31300 + var1);
+		if flag(31900 + var1) {
+			reset_flag(31900 + var1);
+			arg0 = var1;
+		}
+		var0 = var0 + 1;
+	}
+	var var2 = 0;
+	while var2 < 4 {
+		var0 = 0;
+		while var0 < 9 {
+			var1 = OurId(var0);
+			if flag(31400 + var1) && var2 == (flag(31500 + 2 * var1) != 0) + 2 * (flag(31501 + 2 * var1) != 0) {
+				reset_flag(31400 + var1);
+				var var3 = HowManyReady() + HowMany(WhoIsHere());
+				if var3 > var2 {
+					var3 = var2;
+				}
+				party_insert(var1, var3, 0);
+			}
+			var0 = var0 + 1;
+		}
+		var2 = var2 + 1;
+	}
+	var0 = 0;
+	while var0 < 9 {
+		var1 = OurId(var0);
+		reset_flag(31500 + 2 * var1);
+		reset_flag(31501 + 2 * var1);
+		var0 = var0 + 1;
+	}
+	Lead(arg0);
+	return;
+}
+
+fn OurId(arg0: num) {
+	if arg0 == 0 {
+		return 117;
+	}
+	return 157 + arg0;
 }
 
 // The Party List (item 956) is in the bag as long as there is someone to choose. The game doesn't
 // know it without the mod, so it goes when everyone is sent home.
 fn KeepList() {
 	var var0 = item_count_get(956);
-	if LoeweWanted() || RichardWanted() || WalterWanted() || LuciolaWanted() || MuellerWanted() || RenneWanted() {
+	if LoeweWanted() || RichardWanted() || WalterWanted() || LuciolaWanted() || MuellerWanted() || RenneWanted() || BleublancWanted() || ShizunaWanted() || YunWanted() {
 		if var0 == 0 {
 			item_add(956, 1);
 		}
@@ -241,6 +531,9 @@ fn OnLeaderChanged(arg0: num) {
 	BeQuiet(160, arg0);
 	BeQuiet(161, arg0);
 	BeQuiet(162, arg0);
+	BeQuiet(163, arg0);
+	BeQuiet(164, arg0);
+	BeQuiet(165, arg0);
 	return;
 }
 
@@ -252,12 +545,18 @@ fn BeQuiet(arg0: num, arg1: num) {
 }
 
 // The menu over the game (overlay/) asks for another party. It starts this in the same place, and only
-// while the player is free to move. Who should come along is in flags 31001 to 31006, in the order of
+// while the player is free to move. Who should come along is in flags 31001 to 31009, in the order of
 // WhoIsHere.
 fn OverlayParty() {
 	var var0 = OverlayAsks(31001) + 2 * OverlayAsks(31002) + 4 * OverlayAsks(31003);
 	var0 = var0 + 8 * OverlayAsks(31004) + 16 * OverlayAsks(31005) + 32 * OverlayAsks(31006);
-	if party_get_current() != 0 || flag(48) || var0 == WhoIsHere() || HowMany(var0) > FreePlaces() {
+	var0 = var0 + 64 * OverlayAsks(31007) + 128 * OverlayAsks(31008) + 256 * OverlayAsks(31009);
+	var var1 = 1;
+	while var1 < 8 { // the story members who should fight, 31011 to 31017
+		var0 = var0 + Bit(8 + var1) * OverlayAsks(31010 + var1);
+		var1 = var1 + 1;
+	}
+	if party_get_current() != 0 || flag(48) || var0 == WhoFights() || HowMany(var0) > Places() {
 		return;
 	}
 	set_flag(8);
@@ -285,6 +584,9 @@ fn OverlayStats() {
 	Recount(160);
 	Recount(161);
 	Recount(162);
+	Recount(163);
+	Recount(164);
+	Recount(165);
 	return;
 }
 
@@ -305,7 +607,7 @@ fn ChooseParty() {
 	system.OnGeneralEventBegin(0, 2);
 	var var0 = 0;
 	if party_get_current() == 0 && !flag(48) {
-		var0 = FreePlaces();
+		var0 = Places();
 	}
 	if var0 <= 0 {
 		mes_coordinate(-1, -1, -1, -1);
@@ -315,10 +617,11 @@ fn ChooseParty() {
 		mes_close_wait();
 		mes_reset_coordinate();
 	} else {
-		var var1 = PickPeople(var0, WhoIsHere());
+		var var1 = PickPeople(var0, WhoFights());
 		if var1 >= 0 {
+			var var2 = var1 != WhoFights();
 			Remember(var1);
-			if var1 != WhoIsHere() {
+			if var2 {
 				Change();
 			}
 		}
@@ -329,7 +632,7 @@ fn ChooseParty() {
 }
 
 // Shows the list until the player is done. Returns who should be in the party, in the bits of
-// WhoIsHere, or -1 if nothing should change.
+// WhoFights, or -1 if nothing should change.
 fn PickPeople(arg0: num, arg1: num) {
 	var var0 = 0; // the line the cursor is on
 	mes_coordinate(-1, 100, -1, -1);
@@ -355,7 +658,37 @@ fn PickPeople(arg0: num, arg1: num) {
 		if RenneWanted() {
 			AddLine(arg1, 5, var1, "TEXT_162", "TEXT_162_IN");
 		}
-		menu_additem(0, "TEXT_DONE", 6);
+		if BleublancWanted() {
+			AddLine(arg1, 6, var1, "TEXT_163", "TEXT_163_IN");
+		}
+		if ShizunaWanted() {
+			AddLine(arg1, 7, var1, "TEXT_164", "TEXT_164_IN");
+		}
+		if YunWanted() {
+			AddLine(arg1, 8, var1, "TEXT_165", "TEXT_165_IN");
+		}
+		if MayChoose(1) {
+			AddLine(arg1, 9, var1, "TEXT_1", "TEXT_1_IN");
+		}
+		if MayChoose(2) {
+			AddLine(arg1, 10, var1, "TEXT_2", "TEXT_2_IN");
+		}
+		if MayChoose(3) {
+			AddLine(arg1, 11, var1, "TEXT_3", "TEXT_3_IN");
+		}
+		if MayChoose(4) {
+			AddLine(arg1, 12, var1, "TEXT_4", "TEXT_4_IN");
+		}
+		if MayChoose(5) {
+			AddLine(arg1, 13, var1, "TEXT_5", "TEXT_5_IN");
+		}
+		if MayChoose(6) {
+			AddLine(arg1, 14, var1, "TEXT_6", "TEXT_6_IN");
+		}
+		if MayChoose(7) {
+			AddLine(arg1, 15, var1, "TEXT_7", "TEXT_7_IN");
+		}
+		menu_additem(0, "TEXT_DONE", 16);
 		menu_set_cursor_pos(0, var0);
 		menu_open(0, -1, -1, 1);
 		var var2 = menu_wait(0);
@@ -365,7 +698,7 @@ fn PickPeople(arg0: num, arg1: num) {
 			arg1 = -1;
 			break;
 		}
-		if var2 == 6 {
+		if var2 == 16 {
 			break;
 		}
 		if arg1 & Bit(var2) {
@@ -405,7 +738,7 @@ fn Bit(arg0: num) {
 fn HowMany(arg0: num) {
 	var var0 = 0;
 	var var1 = 0;
-	while var1 < 6 {
+	while var1 < 16 {
 		if arg0 & Bit(var1) {
 			var0 = var0 + 1;
 		}
@@ -414,7 +747,7 @@ fn HowMany(arg0: num) {
 	return var0;
 }
 
-// The save keeps who should stay away, in flags 31117 and 31158 to 31162. The game uses none above
+// The save keeps who should stay away, in flags 31117 and 31158 to 31165. The game uses none above
 // 15100. Without them, everyone comes along who fits in.
 fn Remember(arg0: num) {
 	StayAway(117, arg0 & 1);
@@ -423,6 +756,20 @@ fn Remember(arg0: num) {
 	StayAway(160, arg0 & 8);
 	StayAway(161, arg0 & 16);
 	StayAway(162, arg0 & 32);
+	StayAway(163, arg0 & 64);
+	StayAway(164, arg0 & 128);
+	StayAway(165, arg0 & 256);
+	var var0 = 1;
+	while var0 < 8 { // the same for the story members who are here
+		if MayChoose(var0) {
+			if arg0 & Bit(8 + var0) {
+				reset_flag(31210 + var0);
+			} else {
+				set_flag(31210 + var0);
+			}
+		}
+		var0 = var0 + 1;
+	}
 	return;
 }
 
@@ -472,35 +819,73 @@ fn WhoIsHere() {
 	if party_is_join(162) {
 		var0 = var0 + 32;
 	}
+	if party_is_join(163) {
+		var0 = var0 + 64;
+	}
+	if party_is_join(164) {
+		var0 = var0 + 128;
+	}
+	if party_is_join(165) {
+		var0 = var0 + 256;
+	}
 	return var0;
+}
+
+// The player can have this story member fight or sit out.
+fn MayChoose(arg0: num) {
+	return flag(31200 + arg0) || MaySitOut(arg0);
+}
+
+// WhoIsHere, and in the bits after it the story members who fight and don't have to.
+fn WhoFights() {
+	var var0 = WhoIsHere();
+	var var1 = 1;
+	while var1 < 8 {
+		if MaySitOut(var1) {
+			var0 = var0 + Bit(8 + var1);
+		}
+		var1 = var1 + 1;
+	}
+	return var0;
+}
+
+// How many places there are to choose for: all but that of Estelle, or of Joshua without her.
+fn Places() {
+	if !MayCome() {
+		return 0;
+	}
+	return 3;
 }
 
 // How many of them fit in. Four can fight at once. They only come along with Estelle or
 // Joshua, and never when the story puts guests in the party.
 fn FreePlaces() {
-	var var0 = party_get_chr_count();
+	if !MayCome() {
+		return 0;
+	}
+	return 4 - HowManyReady();
+}
+
+fn MayCome() {
+	if !Ready(0) && !Ready(1) {
+		return 0;
+	}
+	var var0 = party_get_chr_count(0);
 	var var1 = 0;
-	var var2 = 4;
-	var var3 = 0;
+	var var2 = 0;
 	while var1 < var0 {
-		var var4 = party_get_chrid(var1);
-		if var4 != 117 && var4 != 158 && var4 != 159 && var4 != 160 && var4 != 161 && var4 != 162 {
-			if party_check_flag(var4, 1) || party_check_flag(var4, 512) || party_check_flag(var4, 1024) {
+		var var3 = party_get_chrid(var1, 0);
+		if !IsOurs(var3) {
+			if party_check_flag(var3, 1, 0) || party_check_flag(var3, 512, 0) || party_check_flag(var3, 1024, 0) {
 				return 0;
 			}
-			if !party_check_flag(var4, 2) {
-				var2 = var2 - 1;
-			}
-			if var4 == 0 || var4 == 1 {
-				var3 = 1;
+			if party_check_flag(var3, 64, 0) && (var3 > 7 || !flag(31200 + var3)) {
+				var2 = var2 + 1;
 			}
 		}
 		var1 = var1 + 1;
 	}
-	if !var3 || var2 < 0 {
-		return 0;
-	}
-	return var2;
+	return var2 < 7; // at the very end she is alone, and all the others are marked
 }
 
 // Lets him join if there is a place, or step out if there is none. Returns the places he takes.
@@ -522,7 +907,9 @@ fn ComeAlong(arg0: num, arg1: num, arg2: num) {
 	chr_status_set(arg0, 0, chr_status_get(0, 0)); // Estelle's level, if his is lower
 	chr_status_set_quartz_slot_level(arg0, 6, 1);  // open all his quartz slots
 	Equip(arg0, arg1);
-	chr_status_set(arg0, 4);                       // full HP and EP
+	if !flag(31300 + arg0) { // not if he only stepped out for a scene
+		chr_status_set(arg0, 4); // full HP and EP
+	}
 	party_join(arg0);
 	return 1;
 }
@@ -538,9 +925,48 @@ fn Equip(arg0: num, arg1: num) {
 	if arg0 == 117 && !LoeweIsLater() {
 		chr_status_clear_craft(arg0); // the two more, if he had them in this save
 	}
+	if arg0 == 164 && flag(32100) { // her stronger crafts are only for fights, see chr5117p.ing
+		chr_status_clear_craft(arg0);
+		reset_flag(32100);
+	}
 	chr_status_add_craft(arg0);
+	chr_status_set(arg0, 16, SupportLevel()); // his support abilities, if he has fewer
 	chr_status_set_quartz_slot_level(arg0, 0, chr_status_get_quartz_slot_level(arg0, 0), 1);
 	return;
+}
+
+// How far someone who joins is with the support abilities: as far as Joshua usually is by then. The game
+// can't tell how far he really is while he walks around, so this goes by Estelle's level. The two get
+// their points in the same fights as their levels. Flag 305 is a new game where the support abilities
+// carried over, and there everyone has all of them. 308 is one where the levels carried over. The game
+// itself counts 50 off for people who join then.
+fn SupportLevel() {
+	if flag(305) {
+		return 7;
+	}
+	var var0 = chr_status_get(1, 16); // 0 while he walks around
+	var var1 = chr_status_get(0, 0);
+	if flag(308) {
+		var1 = var1 - 50;
+	}
+	var var2 = 1;
+	if var1 >= 52 {
+		var2 = 7;
+	} else if var1 >= 41 {
+		var2 = 6;
+	} else if var1 >= 33 {
+		var2 = 5;
+	} else if var1 >= 24 {
+		var2 = 4;
+	} else if var1 >= 15 {
+		var2 = 3;
+	} else if var1 >= 6 {
+		var2 = 2;
+	}
+	if var0 > var2 {
+		return var0;
+	}
+	return var2;
 }
 
 // The game keeps the leader's place in the party and not who it is, so when someone before him
@@ -570,6 +996,13 @@ fn StepOut(arg0: num, arg1: num) {
 fn GoHome(arg0: num, arg1: num) {
 	var var0 = 0;
 	reset_flag(31000 + arg0);
+	reset_flag(31300 + arg0);
+	reset_flag(31900 + arg0);
+	reset_flag(31500 + 2 * arg0);
+	reset_flag(31501 + 2 * arg0);
+	if arg0 == 164 {
+		reset_flag(32100);
+	}
 	while var0 < 10 { // his gear goes back to the inventory
 		chr_status_reset_equip(arg0, var0);
 		var0 = var0 + 1;

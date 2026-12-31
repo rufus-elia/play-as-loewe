@@ -4,7 +4,7 @@
 
 **Building.** `./build.sh`, with git, Python and `pip install ziglang==0.17.1`. It gets Dear ImGui 1.93.1. `fonts.py` makes the two fonts from the ones of the window. Then build the app again, because it has the DLL inside.
 
-**Getting in** (`hooks.cpp`). The game needs two functions of `XINPUT1_4.dll` for controllers and looks for it in its own folder first. This one passes everything on to the one of Windows. It checks that the program is the version it knows, by its date, its size and a checksum of the code it relies on. In anything else it does nothing more. Then it changes seven pointers in the memory of the game: six to functions of Windows (messages, keys, mouse) and one to the function that shows a finished frame. No code is changed.
+**Getting in** (`hooks.cpp`). The game needs two functions of `XINPUT1_4.dll` for controllers and looks for it in its own folder first. This one passes everything on to the one of Windows. It checks that the program is a version it knows, by its date, its size and a checksum of the code it relies on. In anything else it does nothing more. Then it changes seven pointers in the memory of the game: six to functions of Windows (messages, keys, mouse) and one to the function that shows a finished frame. No code is changed.
 
 **Changing the game** (`game.cpp`).
 - All reading and writing of memory goes through `ReadProcessMemory` and `WriteProcessMemory`, so a wrong address fails and doesn't crash.
@@ -14,4 +14,4 @@
 
 **If something goes wrong** in the menu, `guard` catches it, writes it to `overlay.log`, and the menu stays off until the next start. The game goes on.
 
-**A new version of the game** needs new addresses in `game.cpp` and `hooks.cpp`, new checksums in `code`, and the new date and size in `overlay.go`.
+**A new version of the game** needs one more entry in `versions` in `game.cpp`, and its name, date and size in `menuGames` in `overlay.go`. It works with 1.06.3 and 1.08. Check that the places inside the game's objects, such as those in `free`, are still the same.

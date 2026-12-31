@@ -28,12 +28,16 @@ const (
 //go:embed overlay/xinput1_4.dll
 var menuDLL []byte
 
-// The program the menu was made for, 1.06.3. The DLL checks more than this and stays off in any other.
-const gameBuilt, gameSize = 0x6A4E2DF3, 0xB67000
+// The programs the menu was made for: when they were built, and their size. The DLL checks more than
+// this and stays off in any other. See versions in overlay/game.cpp.
+var menuGames = []struct {
+	name        string
+	built, size uint32
+}{{"1.06.3", 0x6A4E2DF3, 0xB67000}, {"1.08", 0x6AE2D9EB, 0xB6C000}}
 
 type menuInfo struct {
 	On    bool `json:"on"`    // the player wants it
-	Fits  bool `json:"fits"`  // this is the version of the game it was made for
+	Fits  bool `json:"fits"`  // this is a version of the game it was made for
 	Taken bool `json:"taken"` // another mod has a file with this name
 }
 
@@ -56,7 +60,15 @@ func menuFits(pac string) bool {
 		return false
 	}
 	at := int(le.Uint32(b[60:]))
-	return at > 0 && at+96 < len(b) && string(b[at:at+4]) == "PE\x00\x00" && le.Uint32(b[at+8:]) == gameBuilt && le.Uint32(b[at+80:]) == gameSize
+	if at <= 0 || at+96 >= len(b) || string(b[at:at+4]) != "PE\x00\x00" {
+		return false
+	}
+	for _, g := range menuGames {
+		if le.Uint32(b[at+8:]) == g.built && le.Uint32(b[at+80:]) == g.size {
+			return true
+		}
+	}
+	return false
 }
 
 // menuStale says if the menu in the game isn't what it should be.
@@ -126,29 +138,23 @@ func (a *app) setMenu(on bool) error {
 	return a.saveSettings()
 }
 
-// takeNumbers takes over what the player changed in the menu while playing, and puts the same numbers
-// into the archive. The game doesn't need that, because the menu puts them in at every start, but
-// otherwise the app would show old numbers.
-func (a *app) takeNumbers() {
+// numbers are the ones the player has now: those in the settings, with what was changed in the menu
+// since the last time the archive was written. more says if there is any of that.
+func (a *app) numbers() (now edits, more bool) {
 	b, err := os.ReadFile(filepath.Join(a.dir, menuChanges))
-	if err != nil || gameRunning() {
-		return
+	if err != nil {
+		return a.cfg.Crafts, false
 	}
 	list, err := os.ReadFile(filepath.Join(a.dir, menuList))
 	if err != nil {
-		return
+		return a.cfg.Crafts, false
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	stamp := strings.Split(strings.SplitN(string(list), "\n", 2)[0], "\t")
 	if head := strings.Split(lines[0], "\t"); len(head) != 3 || len(stamp) != 3 || head[0] != "play-as-loewe-changes" || head[2] != stamp[2] {
-		return // they belong to an older list
+		return a.cfg.Crafts, false // they belong to an older list
 	}
-	pac := a.findGame()
-	m, mine, _ := readMark(filepath.Join(pac, modFile))
-	if pac == "" || !mine || a.stale(pac, a.wanted(m, mine)) {
-		return // first the player has to update
-	}
-	now := edits{}
+	now = edits{}
 	for k, v := range a.cfg.Crafts {
 		now[k] = map[string]int{}
 		for f, n := range v {
@@ -167,13 +173,45 @@ func (a *app) takeNumbers() {
 			now[w[0]][w[1]] = n
 		}
 	}
-	before := a.cfg.Crafts
-	a.cfg.Crafts = now.known()
-	if err := a.install(); err != nil {
-		a.cfg.Crafts = before
+	return now.known(), true
+}
+
+// keepNumbers puts what was changed in the menu into the settings. It has to come before everything
+// that writes the archive or takes the menu out, because that deletes the menu's own file.
+func (a *app) keepNumbers() error {
+	now, more := a.numbers()
+	if !more || gameRunning() {
+		return nil
+	}
+	a.cfg.Crafts = now
+	return a.saveSettings()
+}
+
+// takeNumbers also puts them into the archive. The game doesn't need that, because the menu puts them
+// in at every start, but this way both hold the same. If something else is out of date, the player has
+// to press Update first, and the numbers wait for that.
+func (a *app) takeNumbers() {
+	if _, more := a.numbers(); !more || gameRunning() {
 		return
 	}
-	a.saveSettings()
+	pac := a.findGame()
+	m, mine, _ := readMark(filepath.Join(pac, modFile))
+	if pac == "" || !mine || a.stale(pac, a.wanted(m, mine)) {
+		return
+	}
+	if a.keepNumbers() == nil {
+		a.install()
+	}
+}
+
+// menuNews is different whenever the window should look again: the game was opened or closed, or
+// something was changed in its menu.
+func (a *app) menuNews() string {
+	st, err := os.Stat(filepath.Join(a.dir, menuChanges))
+	if err != nil {
+		return fmt.Sprint(gameRunning())
+	}
+	return fmt.Sprint(gameRunning(), st.ModTime().UnixNano(), st.Size())
 }
 
 // stale says if what is in the game isn't what this app would put there now.
@@ -195,6 +233,11 @@ var craftTitles = map[string]string{
 	"luciola.62": "Basic attack", "12201": "Shadow Replication", "12202": "Firestorm", "12203": "Tempest Dance", "12204": "Dreaming Bell Toll", "12205": "Hellfire",
 	"mueller.62": "Basic attack", "12301": "Hound Gale", "12302": "Blade Dancer", "12303": "Mirage Edge", "12304": "Ragna Bind", "12305": "Righteous Witness",
 	"renne.62": "Basic attack", "12401": "Blood Circle", "12402": "Calamity Throw", "12403": "Rennede",
+	"bleublanc.62": "Basic attack", "12501": "Magic Knife", "12502": "Shadow Cast", "12503": "Wild Card", "12504": "Abracadabra", "12505": "Magic-A-Pom",
+	"12506": "Akashic Rain", "12507": "Death Magic",
+	"shizuna.62": "Basic attack", "12601": "Duality", "12602": "Raging Blizzard", "12603": "Ninety-Nine Gales", "12604": "Oni-Kagura", "12605": "Spirit Unification",
+	"12606": "Zeroth Gleam", "12607": "Deep Duality", "12608": "Deep Raging Blizzard", "12609": "Hundred-Demon Gales", "12610": "Shiki-Kagura", "12611": "Nilmoon Gleam",
+	"yun.62": "Basic attack", "12701": "Kunai", "12702": "Three Wise Monkeys", "12703": "Scattered Clouds", "12704": "Black Tachi: Flamebinder",
 }
 
 // sliders says how the menu shows each kind of number: its name, how the number is written, where the
@@ -204,7 +247,7 @@ var sliders = map[string]struct {
 	soft, step    int
 }{
 	"power": {"Power", "%d", 500, 5}, "cost": {"CP cost", "%d", 200, 5}, "recovery": {"Recovery time", "%d", 200, 5}, "stun": {"Stun", "%d", 500, 10},
-	"chance": {"chance", "%d%%", 100, 5}, "turns": {"turns", "%d", 10, 1}, "delay": {"amount", "%d", 150, 5}, "tier": {"strength", "tier", 3, 1},
+	"chance": {"chance", "%d%%", 500, 5}, "turns": {"turns", "%d", 10, 1}, "delay": {"amount", "%d", 150, 5}, "cp": {"amount", "%d", 200, 5}, "tier": {"strength", "tier", 3, 1},
 	"hp": {"HP", "%d", 10000, 100}, "stat": {"", "%d", 3000, 10}, "speed": {"SPD", "%d", 300, 5}, "acc": {"ACC", "%d", 200, 5},
 	"crt": {"CRT", "%d%%", 100, 5}, "eva": {"EVA", "%d", 200, 5}, "aev": {"AEV", "%d%%", 100, 5},
 }
@@ -290,8 +333,25 @@ func (a *app) list(packed []byte, wanted []string) ([]byte, error) {
 				} else if f.Kind == "cost" && c.kind == 3 {
 					label = "CP needed"
 				}
-				line("slider", f.Key, label, k.format, k.soft, k.step, own[j].min, own[j].max, f.Orig, f.Value)
+				format := k.format
+				if f.Kind == "tier" { // MOV has steps of its own
+					stat, way, _ := strings.Cut(f.Name, " ")
+					if stat == "MOV" {
+						format += " mov"
+					}
+					if way == "up" {
+						format += " up"
+					}
+				}
+				line("slider", f.Key, label, format, k.soft, k.step, own[j].min, own[j].max, f.Orig, f.Value)
 				at, how := 0, "u"
+				kinds := []byte{c.kind}
+				key := strings.TrimPrefix(strings.TrimPrefix(f.Key, ownPart), secondPart)
+				if c.id == normalAttack {
+					kinds = []byte{1}
+				} else if key != f.Key {
+					kinds = []byte{secondHit}
+				}
 				switch f.Kind {
 				case "power":
 					at = 52
@@ -303,14 +363,10 @@ func (a *app) list(packed []byte, wanted []string) ([]byte, error) {
 					at, how = 128, "f"
 				default:
 					var slot, value int
-					if _, err := fmt.Sscanf(f.Key, "%d.%d", &slot, &value); err != nil {
+					if _, err := fmt.Sscanf(key, "%d.%d", &slot, &value); err != nil {
 						return nil, err
 					}
 					at = 48 + 16*slot + 4*value
-				}
-				kinds := []byte{c.kind}
-				if c.id == normalAttack {
-					kinds = []byte{1}
 				}
 				if c.again != nil && (f.Kind == "power" || f.Kind == "stun") {
 					kinds = append(kinds, secondHit)

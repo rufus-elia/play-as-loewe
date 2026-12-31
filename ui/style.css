@@ -25,6 +25,9 @@ input:user-invalid{border-color:var(--bad)}
 .actions{display:flex;flex-wrap:wrap;gap:10px}
 .notice{padding:10px 20px;background:#3a3150;border-bottom:1px solid var(--line)}
 
+/* only if it takes long enough to wonder */
+.reading{padding:44px 28px;color:var(--dim);text-align:center;animation:late 0s .7s both}
+@keyframes late{from{visibility:hidden}}
 main{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:minmax(0,620px) 240px;grid-auto-rows:max-content;column-gap:clamp(24px,7vw,96px);justify-content:center;padding:44px 28px 56px}
 main>section,#people{grid-column:1}
 .say h2{font-size:42px;line-height:1.05}
@@ -35,7 +38,7 @@ main>section,#people{grid-column:1}
 .lit{opacity:0;transition:opacity 1.2s}
 .in .lit{opacity:1}.in .hilt{fill:#dfe3ee}
 .wire,.lens{fill:none;stroke:#8790b8;stroke-width:5;stroke-linecap:round;transition:stroke 1s}.lens{fill:#26315c}
-.fold{fill:none;stroke:#26315c;stroke-width:1.5}
+.fold{fill:none;stroke:#26315c;stroke-width:1.5}.pip{fill:#1b2447}.card{stroke:#141b34;stroke-width:3}
 .in .wire,.in .lens{stroke:#e7a864}.in .lens{fill:url(#lens)}
 .soon .lit{opacity:.35}
 #savesBox,#people{margin-top:44px}

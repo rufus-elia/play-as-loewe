@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"math"
+	"slices"
 )
 
 // What each of them brings to the party: his crafts, his sword and an orbment.
@@ -48,8 +49,8 @@ func (c craft) name() string {
 }
 
 // The moves are the ones from the fight against him, with the strength of a party member's. An
-// effect starts with its kind: 12 damage, 15 damage that counts as arts, 32 freeze, 34 sleep, 35 burn, 37 mute,
-// 39 confuse, 45 delay, 47 impede, 86 to 90 less STR, DEF, ATS, ADF and SPD, 93 less of everything, 80, 81, 83 and
+// effect starts with its kind: 12 damage, 15 damage that counts as arts, 32 freeze, 33 petrify, 34 sleep, 35 burn,
+// 37 mute, 38 blind, 39 confuse, 45 delay, 47 impede, 86 to 91 less STR, DEF, ATS, ADF, SPD and MOV, 93 less of everything, 80, 81, 83 and
 // 84 more STR, DEF, ADF and SPD, 94 removes buffs, 36 seal, 41 deathblow, 212 takes CP, 135 calls a helper and 221 takes the
 // turn bonus. The first craft of everyone is his normal attack. The rest of its row comes from
 // Agate's.
@@ -59,6 +60,7 @@ type words struct {
 	name             string // if it isn't the one the story uses
 	sword, swordHelp string
 	crafts           []string // in the order of his crafts, without the normal attack
+	overdrive        string
 }
 
 // addCrafts adds his crafts, which he knows from level 1, and his normal attack. names has the
@@ -118,6 +120,11 @@ func (p *person) addCrafts(t *table, crafts []craft, names map[string]string, w 
 		if n == "" {
 			return errUnknownGame
 		}
+		place := i - 1 // in the menu
+		if normal, swaps := p.instead[c.id]; swaps {
+			learned = neverLearned // his script gives it to him
+			place = slices.IndexFunc(crafts, func(c craft) bool { return c.id == normal }) - 1
+		}
 		r := bytes.Clone(like) // for the fields that are empty in every craft
 		clear(r[effects:stun])
 		le.PutUint16(r, c.id)
@@ -137,7 +144,7 @@ func (p *person) addCrafts(t *table, crafts []craft, names map[string]string, w 
 		le.PutUint16(r[delay:], c.delay)
 		le.PutUint16(r[cost:], c.cost)
 		le.PutUint16(r[level:], learned)
-		le.PutUint16(r[order:], uint16(i-1))
+		le.PutUint16(r[order:], uint16(place))
 		le.PutUint16(r[rank:], c.rank)
 		le.PutUint64(r[move:], t.text(c.move))
 		le.PutUint64(r[name:], t.text(n))

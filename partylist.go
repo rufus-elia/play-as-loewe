@@ -20,6 +20,9 @@ const (
 	menuClosed, menuClosedOfGame = "OnCampMenuClose", "OnCampMenuCloseOfGame"
 	// The same for when someone else takes the lead.
 	leaderChanged, leaderChangedOfGame = "OnLeaderChanged", "OnLeaderChangedOfGame"
+	// And for the start and the end of a story scene.
+	sceneBegins, sceneBeginsOfGame = "OnEventBegin", "OnEventBeginOfGame"
+	sceneEnds, sceneEndsOfGame     = "OnEventEnd1", "OnEventEnd1OfGame"
 )
 
 // listTexts are the texts of the Party List: its name and description, and what party.ing says.
@@ -83,11 +86,11 @@ func addPartyList(t *table, w listTexts) error {
 }
 
 // say puts the texts and the names of the people into the script.
-func (w listTexts) say(s *script, names map[*person]string) (*script, error) {
+func (w listTexts) say(s *script, names map[uint64]string) (*script, error) {
 	all := maps.Clone(w.says)
-	for _, p := range people {
-		k := "TEXT_" + strconv.FormatUint(p.id, 10)
-		all[k], all[k+"_IN"] = names[p], names[p]+w.in
+	for id, name := range names { // people, and the game's own members, who can sit out
+		k := "TEXT_" + strconv.FormatUint(id, 10)
+		all[k], all[k+"_IN"] = name, name+w.in
 	}
 	b, err := s.retext(func(old string) string {
 		if new, ok := all[old]; ok {

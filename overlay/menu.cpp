@@ -156,41 +156,51 @@ static bool primary(const char *label) {
 }
 
 static int bit(const Person &p) {
-	static const int ids[] = {117, 158, 159, 160, 161, 162};
-	for (int k = 0; k < 6; k++) if (ids[k] == p.id) return 1 << k;
+	static const int ids[] = {117, 158, 159, 160, 161, 162, 163, 164, 165};
+	for (int k = 0; k < 9; k++) if (ids[k] == p.id) return 1 << k;
 	return 0;
 }
 
 static int count(unsigned v) { int n = 0; for (; v; v &= v - 1) n++; return n; }
 
 static void party() {
-	static unsigned pick = 0, before = ~0u;
+	static const char *heroes[] = {"Estelle", "Joshua", "Schera", "Olivier", "Kloe", "Agate", "Tita", "Zin"};
+	static unsigned pick = 0, before = ~0u, choice = 0;
 	auto p = game::party();
-	unsigned ours = 0;
+	unsigned ours = p.choose;
 	for (auto &x : game::people) ours |= bit(x);
 	p.here &= ours;
-	if (p.here != before) { pick = p.here; before = p.here; }
+	if (p.here != before || p.choose != choice) { pick = before = p.here; choice = p.choose; }
 	bool free = game::free() && !game::asking();
 	ImGui::PushFont(strong, 0);
 	ImGui::TextUnformatted("Party");
 	ImGui::PopFont();
 	ImGui::SameLine();
 	if (!p.known) ImGui::TextColored(dim, "Load a save first");
-	else if (!p.places) ImGui::TextColored(dim, "No room for anyone right now");
-	else ImGui::TextColored(dim, "%d of %d places taken", count(pick), p.places);
+	else if (!p.places) ImGui::TextColored(dim, "The story doesn't let anyone join right now");
+	else ImGui::TextColored(dim, count(pick) < p.places ? "%d of 4 places taken" : "%d of 4 places taken. Untick someone to swap", 1 + count(pick));
 	float width = ImGui::GetContentRegionAvail().x / 3, left = ImGui::GetCursorPosX();
 	int i = 0;
-	for (auto &x : game::people) {
+	auto box = [&](const char *name, bool on, bool can) {
 		if (i % 3) ImGui::SameLine(left + width * (i % 3));
 		i++;
-		unsigned b = bit(x);
-		bool on = pick & b;
-		ImGui::BeginDisabled(!p.places || (!on && count(pick) >= p.places));
+		ImGui::BeginDisabled(!can);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1);
-		if (ImGui::Checkbox(x.name.c_str(), &on)) pick ^= b;
+		bool clicked = ImGui::Checkbox(name, &on);
 		ImGui::PopStyleVar();
 		ImGui::EndDisabled();
+		return clicked;
+	};
+	auto person = [&](const char *name, unsigned b) {
+		if (box(name, pick & b, p.places && (pick & b || count(pick) < p.places))) pick ^= b;
+	};
+	if (p.places) {
+		box(heroes[p.base], true, false); // one of the two always fights
+		for (int k = 1; k < 8; k++) if (p.choose >> (8 + k) & 1) person(heroes[k], 1 << (8 + k));
+		for (int k = 1; k < 8; k++) if (p.away >> (8 + k) & 1) box((std::string(heroes[k]) + " (away)").c_str(), false, false);
+		if (i % 3) i += 3 - i % 3;
 	}
+	for (auto &x : game::people) person(x.name.c_str(), bit(x));
 	bool other = pick != p.here;
 	ImGui::BeginDisabled(!other || !free);
 	if (other ? primary("Change party") : ImGui::Button("Change party")) game::askParty(pick);
@@ -220,9 +230,46 @@ static void set(Group &g, Slider &s, int v) {
 	if (isStats(g)) newStats = true;
 }
 
+// spot returns where the middle of the last slider's handle would be with the number v.
+static bool spot(const Slider &s, int top, int v, float *x) {
+	if (top <= s.min) return false;
+	const float a = ImGui::GetItemRectMin().x, pad = 2, all = ImGui::GetItemRectMax().x - a - 2 * pad; // from here on as in SliderBehaviorT of Dear ImGui
+	float grab = all / ((float)top - s.min + 1);
+	const float least = ImGui::GetStyle().GrabMinSize;
+	grab = grab > least ? grab : least;
+	if (grab >= all) return false;
+	float at = ((float)v - s.min) / ((float)top - s.min);
+	at = at < 0 ? 0 : at > 1 ? 1 : at;
+	*x = a + pad + grab / 2 + (all - grab) * at;
+	return true;
+}
+
+// mark draws a line across the last slider.
+static void mark(float x, float alpha) {
+	const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+	const float half = scaled < 1 ? .5f : scaled, over = 3 * scaled;
+	ImGui::GetWindowDrawList()->AddRectFilled({x - half, a.y - over}, {x + half, b.y + over}, ImGui::GetColorU32(ImVec4(light.x, light.y, light.z, alpha)));
+}
+
+// letters writes the ranks above the last slider, where they start. The one the craft has now is lit.
+static void letters(const Slider &s, int top) {
+	const float size = ImGui::GetFontSize() * .82f, y = ImGui::GetItemRectMin().y - 3 * scaled - size;
+	const game::Rank *has = nullptr;
+	for (auto &r : game::ranks) if (r.power <= s.now) has = &r;
+	for (auto &r : game::ranks) {
+		float x;
+		if (r.power > top || !spot(s, top, r.power, &x)) continue;
+		const float wide = strong->CalcTextSizeA(size, FLT_MAX, 0, r.name).x;
+		ImGui::GetWindowDrawList()->AddText(strong, size, {x - wide / 2, y}, ImGui::GetColorU32(has == &r ? brass : light), r.name);
+		if (r.power != s.orig || s.now == s.orig) mark(x, .28f);
+	}
+}
+
 static void slider(Group &g, Slider &s) {
 	ImGui::PushID(s.key.c_str());
 	bool changed = s.now != s.orig;
+	const bool ranked = s.key == "power" && !game::ranks.empty();
+	if (ranked) ImGui::Dummy({0, ImGui::GetFontSize() * .82f - ImGui::GetStyle().ItemSpacing.y + 3 * scaled}); // room for the letters
 	ImGui::AlignTextToFramePadding();
 	ImGui::PushStyleColor(ImGuiCol_Text, changed ? brass : light);
 	ImGui::TextUnformatted(s.label.c_str());
@@ -230,18 +277,22 @@ static void slider(Group &g, Slider &s) {
 	const float em = ImGui::GetFontSize(), field = 3.4f * em, gap = ImGui::GetStyle().ItemSpacing.x;
 	ImGui::SameLine(ImGui::GetCursorStartPos().x + 8.6f * em);
 	ImGui::BeginDisabled(!s.found);
-	int v = s.now, top = s.soft > s.now ? s.soft : s.now; // a number that was typed can be higher than the slider goes
+	int v = s.now, top = s.soft > s.orig ? s.soft : s.orig; // with a higher number that was typed, the handle stays at the end
 	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - field - gap);
 	if (ImGui::SliderInt("##slider", &v, s.min, top, "", ImGuiSliderFlags_NoInput)) {
 		if (v < top && v > s.min) v = (v + s.step / 2) / s.step * s.step;
 		set(g, s, v);
 	}
+	float x;
+	if (ranked) letters(s, top);
+	if (changed && !isStats(g) && spot(s, top, s.orig, &x)) mark(x, .7f);
 	if (changed && s.orig && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal) && !ImGui::IsItemActive()) ImGui::SetTooltip("Original: %d", s.orig);
 	ImGui::SameLine();
 	v = s.now;
-	if (s.format == "tier") {
+	if (!s.format.compare(0, 4, "tier")) { // "tier", "tier up", "tier mov" or "tier mov up"
+		const bool mov = s.format.find(" mov") != std::string::npos;
 		ImGui::AlignTextToFramePadding();
-		ImGui::Text(" -%d%%", 15 * v);
+		ImGui::Text(mov ? " %c%d" : " %c%d%%", s.format.find(" up") != std::string::npos ? '+' : '-', (mov ? 2 : 15) * v);
 	} else {
 		ImGui::SetNextItemWidth(field);
 		if (ImGui::InputScalar("##number", ImGuiDataType_S32, &v, nullptr, nullptr, s.format.c_str(), ImGuiInputTextFlags_AutoSelectAll)) set(g, s, v);
@@ -272,7 +323,7 @@ static void window(float w, float h) {
 	static const char note[] = "New numbers count at once and are kept. F1 or Esc closes this.";
 	float s = scaled;
 	ImGui::SetNextWindowPos({24 * s, 24 * s}, ImGuiCond_FirstUseEver);
-	ImGui::SetNextWindowSize({540 * s, h - 48 * s < 860 * s ? h - 48 * s : 860 * s}, ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSize({630 * s, h - 48 * s < 860 * s ? h - 48 * s : 860 * s}, ImGuiCond_FirstUseEver);
 	ImGui::SetNextWindowSizeConstraints({420 * s, 300 * s}, {w, h});
 	if (ImGui::Begin("Play as Loewe", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse)) {
 		if (game::people.empty()) ImGui::TextWrapped("%s", game::problem.empty() ? "Nobody is switched on. Choose people in the app first." : game::problem.c_str());
@@ -283,8 +334,16 @@ static void window(float w, float h) {
 			ImGui::Spacing();
 			if (!game::problem.empty()) { ImGui::PushStyleColor(ImGuiCol_Text, bad); ImGui::TextWrapped("%s", game::problem.c_str()); ImGui::PopStyleColor(); }
 			float foot = ImGui::CalcTextSize(note, nullptr, false, ImGui::GetContentRegionAvail().x).y + 2 * ImGui::GetStyle().ItemSpacing.y;
-			if (ImGui::BeginTabBar("people", ImGuiTabBarFlags_FittingPolicyScroll)) {
-				for (auto &p : game::people) if (ImGui::BeginTabItem(p.name.c_str())) {
+			// Narrower tabs, if there are so many people that they wouldn't all fit.
+			ImVec2 pad = ImGui::GetStyle().FramePadding;
+			float room = ImGui::GetContentRegionAvail().x + ImGui::GetStyle().ItemInnerSpacing.x;
+			for (auto &p : game::people) room -= ImGui::CalcTextSize(p.name.c_str()).x + ImGui::GetStyle().ItemInnerSpacing.x + 2;
+			room /= 2 * game::people.size();
+			auto narrow = [&](bool begun) { ImGui::PopStyleVar(); return begun; };
+			auto padding = [&] { ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(room < 2 ? 2 : room < pad.x ? room : pad.x, pad.y)); };
+			padding();
+			if (narrow(ImGui::BeginTabBar("people", ImGuiTabBarFlags_FittingPolicyScroll))) {
+				for (auto &p : game::people) if (padding(), narrow(ImGui::BeginTabItem(p.name.c_str()))) {
 					if (ImGui::BeginChild("numbers", {0, -foot})) numbers(p);
 					ImGui::EndChild();
 					ImGui::EndTabItem();

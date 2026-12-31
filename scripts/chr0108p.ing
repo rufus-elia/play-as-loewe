@@ -31,6 +31,8 @@ prelude fn btl_check_condition = return system[13,56](num, num, num = 0) calls {
 };
 prelude fn btl_check_hit = return system[13,14](num, num) calls {
 };
+prelude fn btl_clear_damage = system[13,110]() calls {
+};
 prelude fn btl_damage = system[13,0](num, num, num = 0, num = 100) calls {
 };
 prelude fn btl_damage_anime = system[13,1](num, num = 1) calls {
@@ -39,13 +41,29 @@ prelude fn btl_damage_knockdown = system[13,2](num, num = 0.0, num = 1) calls {
 };
 prelude fn btl_get_remain_target = return system[13,4](num) calls {
 };
+prelude fn btl_move_skill_space = system[13,47]() calls {
+};
 prelude fn btl_next_target = system[13,5](num) calls {
+};
+prelude fn btl_play_voice = system[13,76](num, num) calls {
+};
+prelude fn btl_reset_move_skill_space = system[13,48]() calls {
+};
+prelude fn btl_set_map_color = system[13,105](num, num, num, num, num, num) calls {
+};
+prelude fn btl_set_pre_pos = system[13,31](num) calls {
 };
 prelude fn btl_sort_target(arg0: num, arg1: num) calls {
 } {
 	system[13,3](arg0, arg1, arg0, arg1);
 	return;
 }
+prelude fn camera_fov = system[2,4](num, num, num = 3, num = -1) calls {
+};
+prelude fn camera_lookat_chr = system[2,15](num, str, num, num, num, num, num = 3, num = -1) calls {
+};
+prelude fn camera_rotate_safety_angle = system[2,21](num, num = 3) calls {
+};
 prelude fn camera_vibrate = system[2,23](num, num, num, num, num, num = 0.0, num = 0, num = 0.0, num = 0) calls {
 };
 prelude fn chr_add_animeclip_table = system[1,32](num, str, str, str = "", str = "") calls {
@@ -101,9 +119,17 @@ prelude fn chr_get_move_distance = return system[1,186](num, num = 1, num = 1) c
 };
 prelude fn chr_info = return system[1,30](num, num) calls {
 };
+prelude fn chr_is_play_animeclip = return system[1,43](num, str, num = 0) calls {
+};
 prelude fn chr_load_animeclip = system[1,33](num, str, str, str = "", str = "") calls {
 };
+prelude fn chr_look_reset = system[1,8](num, num) calls {
+};
+prelude fn chr_merge_ani_script = system[1,146](num, str) calls {
+};
 prelude fn chr_move_forward = system[1,10](num, num, num, num = 1, num = 0) calls {
+};
+prelude fn chr_move_to_chr = system[1,67](num, num, num, num, num = 1, num = 0) calls {
 };
 prelude fn chr_move_to_chr_pos = system[1,68](num, num, num, num, num, num = 0, num = 1, num = 0) calls {
 };
@@ -116,6 +142,10 @@ prelude fn chr_reset_arm_ik_target_pos = system[1,58](num, str, num) calls {
 prelude fn chr_reset_constrain_move = system[1,60](num) calls {
 };
 prelude fn chr_reset_dynamic_bone = system[1,97](num, num = 1, num = 1) calls {
+};
+prelude fn chr_reset_flag = system[1,3](num, num) calls {
+};
+prelude fn chr_reset_light_rot = system[1,100](num, num = -1) calls {
 };
 prelude fn chr_set_alpha = system[1,21](num, num, num = 0.0, num = 0) calls {
 };
@@ -144,6 +174,8 @@ prelude fn chr_set_joint_pos = system[1,131](num, str, num, num, num, num, num =
 };
 prelude fn chr_set_joint_rot = system[1,132](num, str, num, num, num, num, num = 0.0, num = 0) calls {
 };
+prelude fn chr_set_light_rot = system[1,99](num, num, num, num = 0.0, num = 0, num = -1) calls {
+};
 prelude fn chr_set_look_ik_influence = system[1,65](num, num, num) calls {
 };
 prelude fn chr_start_constrain_move = system[1,59](num, str, num = 0, num = 1.0, num = 0) calls {
@@ -160,9 +192,15 @@ prelude fn chr_wait_animeclip_frame = system[1,26](num, num, num = 0) calls {
 };
 prelude fn chr_wait_animeclip_loop = system[1,46](num, num = 0) calls {
 };
+prelude fn effect_attach_chr = system[14,7](num, num, num, num, num, num, num, num, num, num, num, num, str = "", num = 3) calls {
+};
+prelude fn effect_load = system[14,0](num, num, str, num = 0) calls {
+};
 prelude fn effect_play = system[14,2](num, num, num = -2, num = 0, num = 0.0, num = -1) calls {
 };
 prelude fn effect_play_fattack = system[14,14](num, num, num, num, num, str, num = 1.0, num = 0.0, num = 0.0, num = 0.0, num = -2) calls {
+};
+prelude fn effect_release = system[14,1](num, num, num = 0) calls {
 };
 prelude fn effect_set_color = system[14,19](num, num, num, num, num, num = 0.0, num = 0) calls {
 };
@@ -194,6 +232,12 @@ prelude fn event_maya_scene_set_camera = system[3,19](num, num = 0) calls {
 };
 prelude fn event_maya_scene_set_origin = system[3,6](num, num, num, num, num, num = 0) calls {
 };
+prelude fn event_maya_scene_wait_animeclip = system[3,5](num = 0) calls {
+};
+prelude fn fade_in = system[4,0](num, num = 0, num = 0.0, num = 0) calls {
+};
+prelude fn fade_wait_capture = system[4,2]() calls {
+};
 prelude fn math_max = return system[0,26](num, num) calls {
 };
 prelude fn math_min = return system[0,25](num, num) calls {
@@ -204,7 +248,13 @@ prelude fn rand = return system[0,19](num, num) calls {
 };
 prelude fn reset_end_hook_function = system[0,15]() calls {
 };
+prelude fn screen_blur_set_radial = system[19,2](num, num, num, num, num, num, num, num, num, num, num, num = 0, num = 0, num = 0) calls {
+};
 prelude fn set_end_hook_function = system[0,14](str) calls {
+};
+prelude fn set_game_speed = system[0,18](num, num = 0.0, num = 0, num = 0) calls {
+};
+prelude fn sound_play_se = system[6,16](num, num = 0.0, num = 0.0, num = 0.0, num = 1.0, num = -1, num = 0, num = -1) calls {
 };
 prelude fn sound_play_se3D(arg0: num, arg1: num, arg2: num = 0.0, arg3: num = 0.0, arg4: num = 0.0, arg5: num = 1.0, arg6: str = "", arg7: num = 0.0, arg8: num = 0.0, arg9: num = 0.0, arg10: num = 0.0, arg11: num = -1, arg12: num = 0, arg13: num = -1) calls {
 } {
@@ -228,6 +278,8 @@ global ladder_arm: num;    // new: which hand moves next on a ladder
 // ----------------------------------------------------------------- animations
 
 fn AnimeClipTable2() {
+	// Estelle's and Joshua's part of a Full Burst runs in the script of whoever starts it.
+	chr_merge_ani_script(65534, "chr_combi");
 	// field
 	chr_add_animeclip_table(1, "chrx100_m_dash_st", "dash_st");
 	chr_add_animeclip_table(1, "chrx100_m_stop_run", "stop_run");
@@ -251,6 +303,7 @@ fn AnimeClipTable2() {
 
 	// battle: clips made for the other grown men, whose skeletons are his size
 	chr_add_animeclip_table(2, "chrx100_m_btl_item", "btl_item");
+	chr_add_animeclip_table(2, "chr0005_m_btl_guard", "btl_guard");
 	chr_add_animeclip_table(2, "chr0005_m_btl_rolling", "btl_rolling");
 	chr_add_animeclip_table(2, "chr0005_m_btl_rolling_back", "btl_rolling_back");
 	chr_add_animeclip_table(2, "chr0005_m_btl_stop_run", "btl_stop_run");
@@ -315,6 +368,17 @@ fn DrawSword() {
 fn SheatheSword() {
 	this.AniDetachWeapon();
 	this.AniAttachWeapon();
+	return;
+}
+
+// Puts the sword away once the blow is over, or as soon as he does something else.
+fn SheatheAfterBlow() {
+	var var0 = 0;
+	while var0 < 15 && chr_is_play_animeclip(65534, "btl_attack2", 0) {
+		wait(0.05);
+		var0 = var0 + 1;
+	}
+	SheatheSword();
 	return;
 }
 
@@ -929,6 +993,13 @@ fn AniBtlSupportAttack(arg0: num = 1, arg1: num = 0, arg2: num = 59900, arg3: nu
 	if arg4 {
 		btlcom.AniBtlBraveAttackHitStop();
 	}
+	if arg6 >= 12 {
+		// The second one of two, or in a Burst. The game waits for the end of this, in a Burst even after it
+		// has hidden him or changed the clip, so that no frame after the hit may ever come. So it ends right here.
+		system[0,3](65534, 245, "SheatheAfterBlow");
+		this.DefaultBtlFace();
+		return;
+	}
 	chr_wait_animeclip_frame(65534, 45);
 	SheatheSword();
 	this.DefaultBtlFace();
@@ -957,12 +1028,12 @@ fn AniBtlBraveAtkBurstPartner(arg0: num = 0, arg1: num = 59900) {
 }
 
 fn AniBtlBraveAtkBurstSub(arg0: num = 0, arg1: num = 59900) {
-	this.AniBtlSupportAttack(arg0, 1, arg1, 0, 0, 1, 0);
+	this.AniBtlSupportAttack(arg0, 1, arg1, 0, 0, 1, 23);
 	return;
 }
 
 fn AniBtlBraveAtkBurstSub2(arg0: num = 0, arg1: num = 59900) {
-	this.AniBtlSupportAttack(0, 1, arg1, 0, 0, 0, 0);
+	this.AniBtlSupportAttack(0, 1, arg1, 0, 0, 0, 24);
 	return;
 }
 
@@ -1008,6 +1079,107 @@ fn AniBtlCutinPose(arg0: num = 0) {
 	chr_play_animeclip(65534, "btl_wait_action", arg0);
 	ShowSword();
 	chr_wait_animeclip(65534);
+	return;
+}
+
+// ---------------------------------------------------------- support abilities
+// He has the ones Joshua has. The game starts these for them. Finishing Blow and Cruel Blow use
+// AniBtlSupportAttack, and First Aid his arts.
+
+// Protect and Safeguard: he steps in front of someone. The stance is Agate's, who holds
+// his sword across in the same way.
+fn AniBtlSupportGuard(arg0: num = 0.2, arg1: num = 1.0, arg2: num = 0) {
+	this.DefaultBtlFace();
+	this.AniAttachWeapon();
+	chr_play_animeclip(65534, "btl_guard", Blend(arg0, 0.2), 1);
+	chr_set_animeclip_speed(65534, arg1);
+	system[0,3](65534, 4, "sound_ani.SeBattleChr0005", 83);
+	return;
+}
+
+// Lightning Speed, the first time in a fight. The game has no scene of him for this, so it is the
+// one it uses for Loewe, with what Richard does between two turns.
+fn AniBtlSupportUnique() {
+	btl_set_pre_pos(65534);
+	btl_set_pre_pos(65515);
+	begin_async();
+	effect_load(65534, 5020, "battle/sprt_buff_joshua", 1);
+	event_maya_scene_load_animeclip("chr0005_m_buff_gs", "buff_gs");
+	end_async();
+	this.DefaultBtlFace();
+	this.AniAttachWeapon();
+	btlcom.AniBtlSupportAblBegin();
+	btl_play_voice(65534, 33);
+	btl_move_skill_space();
+	chr_set_flag(65534, 8 | 16 | 4);
+	event_maya_scene_attach_camera("gameCamera");
+	event_maya_scene_set_origin(65534, 0, 0, 0, 0);
+	event_maya_scene_attach_chr(65534, "Game_Point");
+	event_maya_scene_play_animeclip("buff_gs");
+	btl_clear_damage();
+	btlsupport.AniBtlCrfArtsEffStop();
+	chr_set_light_rot(65535, 68, 191, 0.2, 3);
+	chr_play_animeclip(65534, "btl_wait_action", 0.0, 0, 0);
+	chr_set_animeclip_speed(65534, 1.4);
+	effect_play(65534, 5020, 16);
+	effect_attach_chr(65534, 16, 65534, 0, 1, 0, 0, 0, 0, 1, 1, 1, "", 3 | 256 | 1024);
+	sound_play_se(41025, 1.0, 0, 0.0, 1.0);
+	sound_play_se(41042, -8.0, 0, 0.0, 1.0);
+	chr_wait_animeclip_frame(65534, 30);
+	sound_play_se(20146, 0.0, 0, 0.0, 1.0);
+	chr_wait_animeclip_frame(65534, 40);
+	btlsupport.AniBtlSupportUniqueImpact();
+	btl_damage(65516, 65534, 128); // from here on it works
+	chr_set_light_rot(65535, 83, 233, 0.1, 3);
+	pad_vibrate(0.1, 0.05, 0.05);
+	wait_f(3);
+	set_game_speed(0.8, 0.25, 2);
+	chr_set_light_rot(65535, 124, 302, 0.3, 3);
+	screen_blur_set_radial(960, 640, 0, 0, 100, 1.0, 100.0, 0.25, 0.1, 0.2, 0.3);
+	event_maya_scene_wait_animeclip();
+	fade_in(0.2, 2);
+	fade_wait_capture();
+	event_maya_scene_release();
+	btl_reset_move_skill_space();
+	chr_reset_light_rot(65535);
+	chr_play_animeclip(65534, "btl_wait", 0.0, 0, 0);
+	chr_set_animeclip_speed(65534, 1.0);
+	set_game_speed(1.0, 0.0, 3);
+	effect_release(65534, 5020, 1);
+	chr_move_to_chr(65534, 65513, 0, 0.0, 0, 65536);
+	chr_move_to_chr(65515, 65513, 0, 0.0, 0, 65536);
+	chr_reset_flag(65534, 8 | 16 | 4);
+	chr_look_reset(65534, 0.0);
+	btl_set_map_color(1, 1, 1, 1, 0.2, 0);
+	btlcom.AniBtlSupportAblEnd(2);
+	return;
+}
+
+// And every time after that, while the fight goes on around him.
+fn AniBtlSupportUniquesSimple(arg0: num = 0.4, arg1: num = 0.95) {
+	camera_rotate_safety_angle(0, 2);
+	btlcom.AniBtlPauseFilterOff();
+	this.AniDetachOrbmentAria();
+	begin_async();
+	effect_load(65534, 5020, "battle/sprt_buff_joshua", 1);
+	end_async();
+	this.AniAttachWeapon();
+	wait(0.05);
+	btl_play_voice(65534, 33);
+	effect_play(65534, 5020, 16, 1024, 0.1);
+	effect_set_speed(65534, 16, 1.1, 0, 0);
+	effect_attach_chr(65534, 16, 65534, 0, 1, 0, 0, 0, 0, 1, 1, 1, "", 3 | 256 | 1024);
+	sound_play_se(41025, -3.0, 0, 0.0, 1.0);
+	sound_play_se(41042, -11.0, 0, 0.0, 1.0);
+	camera_lookat_chr(65534, "Head_Point", 0.0, 0.0, 0.0, arg0, 2);
+	camera_fov(36.0, arg0, 2);
+	camera_rotate_safety_angle(arg0, 2);
+	wait(arg0);
+	btlsupport.AniBtlSupportUniqueImpact();
+	btl_damage(65516, 65534, 128);
+	camera_fov(34.5, arg1, 0);
+	wait(arg1);
+	effect_release(65534, 5020, 1);
 	return;
 }
 

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,7 +29,7 @@ func fakeExe(built, size uint32) []byte {
 func menuApp(t *testing.T) (a *app, pac, dll string) {
 	a, pac, _ = testApp(t)
 	dir := gameDir(pac)
-	put(t, filepath.Join(dir, "sora_1st.exe"), fakeExe(gameBuilt, gameSize))
+	put(t, filepath.Join(dir, "sora_1st.exe"), fakeExe(menuGames[0].built, menuGames[0].size))
 	if err := a.install(); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +79,7 @@ func TestMenu(t *testing.T) {
 	os.Remove(dll)
 
 	// Another version of the game.
-	for _, b := range [][]byte{nil, []byte("MZ"), fakeExe(gameBuilt+1, gameSize), fakeExe(gameBuilt, gameSize+4096)} {
+	for _, b := range [][]byte{nil, []byte("MZ"), fakeExe(menuGames[0].built+1, menuGames[0].size), fakeExe(menuGames[0].built, menuGames[0].size+4096)} {
 		put(t, filepath.Join(gameDir(pac), "sora_1st.exe"), b)
 		if err := a.install(); err != nil {
 			t.Fatal(err)
@@ -149,9 +151,31 @@ func TestMenuList(t *testing.T) {
 }
 
 // Every number the player can change has to reach the game, for everyone and for both versions of Loewe.
+// Whatever a craft does, to the enemy or to himself, has its numbers in the menus.
+func TestNothingLeftOut(t *testing.T) {
+	const helper = 135
+	for _, p := range people {
+		for _, c := range p.crafts {
+			got := map[string]int{}
+			for _, f := range c.fields() {
+				got[f.Name]++
+			}
+			for _, e := range slices.Concat(c.effects, c.self, c.again) {
+				if e[0] != damage && e[0] != artsDamage && e[0] != helper && (effects[e[0]].name == "" || got[effects[e[0]].name] != len(effects[e[0]].kinds)) {
+					t.Error(p.key, c.id, "effect", e, got)
+				}
+				if e[2] != 0 && e[0] != helper && len(effects[e[0]].kinds) < 2 {
+					t.Error(p.key, c.id, "effect", e, "has a second number")
+				}
+			}
+		}
+	}
+}
+
 func TestEveryNumber(t *testing.T) {
 	a, pac, _ := menuApp(t)
 	t.Setenv("PLAYASLOEWE_SEQUEL", testSequel(t, pac))
+	t.Setenv("PLAYASLOEWE_HORIZON", testHorizon(t, pac))
 	all, everyone := edits{}, []string{}
 	for _, p := range people {
 		everyone = append(everyone, p.key)
@@ -306,9 +330,95 @@ func TestMenuFits(t *testing.T) {
 		t.Error("this isn't the menu")
 	}
 	src, _ := os.ReadFile("overlay/game.cpp")
-	for _, s := range []string{fmt.Sprintf("0x%X", gameBuilt), fmt.Sprintf("0x%X", gameSize), menuMark, menuList, menuChanges} {
+	need := []string{menuMark, menuList, menuChanges}
+	for _, g := range menuGames {
+		need = append(need, fmt.Sprintf(`{"%s", 0x%X, 0x%X, `, g.name, g.built, g.size))
+		if !bytes.Contains(menuDLL, append([]byte(g.name), 0)) || !bytes.Contains(menuDLL, le.AppendUint32(le.AppendUint32(nil, g.built), g.size)) || !strings.Contains(string(js), g.name) {
+			t.Error("the menu or the window doesn't know", g.name)
+		}
+	}
+	for _, s := range need {
 		if !bytes.Contains(src, []byte(s)) {
 			t.Error("the menu's source doesn't have", s)
 		}
+	}
+}
+
+// Numbers from the menu in the game must not get lost, whatever is updated or switched before the app has seen them.
+func TestNumbersStay(t *testing.T) {
+	for _, c := range []string{"another game", "another app", "other game files", "remove", "menu", "who", "crafts", "running"} {
+		t.Run(c, func(t *testing.T) {
+			a, pac, dll := menuApp(t)
+			a.token, a.host = "t", "h"
+			power := func(s state) int {
+				for _, f := range s.People[0].Crafts[1].Fields {
+					if f.Key == "power" {
+						return f.Value
+					}
+				}
+				return -1
+			}
+			do := func(what, body string) {
+				t.Helper()
+				r := httptest.NewRequest("POST", "http://h/api/"+what, strings.NewReader(body))
+				r.Header.Set("X-Token", "t")
+				w := httptest.NewRecorder()
+				if a.routes().ServeHTTP(w, r); w.Code != 200 {
+					t.Fatal(what, w.Body)
+				}
+			}
+			changes := filepath.Join(a.dir, menuChanges)
+			before := a.menuNews()
+			change := func() {
+				b, _ := os.ReadFile(filepath.Join(a.dir, menuList))
+				stamp := strings.Split(strings.SplitN(string(b), "\n", 2)[0], "\t")[2]
+				put(t, changes, []byte("play-as-loewe-changes\t1\t"+stamp+"\r\n11701\tpower\t275\r\n"))
+			}
+			change()
+			if a.menuNews() == before {
+				t.Error("the window isn't told")
+			}
+			want := 275
+			switch c {
+			case "another game":
+				put(t, filepath.Join(gameDir(pac), "sora_1st.exe"), fakeExe(menuGames[0].built+1, menuGames[0].size))
+			case "another app":
+				put(t, dll, append(bytes.Clone(menuDLL), 0))
+			case "other game files":
+				m, _ := os.ReadFile(filepath.Join(pac, modFile))
+				put(t, filepath.Join(pac, modFile), append(m, 0))
+			case "running":
+				t.Setenv("PLAYASLOEWE_RUNNING", "1")
+				if s := a.state(); power(s) != 275 || s.Stale || a.cfg.Crafts["11701"] != nil {
+					t.Error("not shown while the game runs, or already taken", power(s), s.Stale)
+				}
+				t.Setenv("PLAYASLOEWE_RUNNING", "")
+			}
+			switch c {
+			case "remove":
+				do("remove", "{}")
+			case "menu":
+				do("menu", `{"on":false}`)
+			case "who":
+				do("who", `{"who":["loewe"]}`)
+			case "crafts": // what is applied in the window counts
+				do("crafts", `{"crafts":{"11701":{"power":300}}}`)
+				want = 300
+			case "running":
+				a.state()
+			default:
+				if s := a.state(); !s.Stale || power(s) != 275 {
+					t.Error("not shown before the update", s.Stale, power(s))
+				}
+				do("add", "{}")
+			}
+			b, _ := os.ReadFile(filepath.Join(a.dir, "settings.json"))
+			if s := a.state(); s.Stale || power(s) != want || !strings.Contains(string(b), fmt.Sprint(want)) {
+				t.Error("lost", s.Stale, power(s), string(b))
+			}
+			if _, err := os.Stat(changes); err == nil {
+				t.Error("the menu's file is still there")
+			}
+		})
 	}
 }

@@ -1,0 +1,20 @@
+prelude fn btl_ai_skill = system[13,33](num, str, num, num, str, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, str, str, str) calls {
+};
+
+// A stand-in for the script of the fight against Yun in Trails beyond the Horizon. The tests put it into their tiny game.
+
+fn SkillTable() {
+	btl_ai_skill(1001, "BEC", 2, 0, "C", 277, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft01", "Three Wise Monkeys", "");
+	btl_ai_skill(1002, "BEC", 2, 0, "C", 277, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft02", "Scattered Clouds", "");
+	btl_ai_skill(1003, "BEC", 2, 0, "C", 277, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft03", "Black Tachi: Flamebinder", "");
+	btl_ai_skill(1004, "BEC", 2, 0, "C", 277, 8, 1.0, 0,
+		12, 150, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 100, 0, "AniBtlCraft04", "Kunai", "");
+	return;
+}

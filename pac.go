@@ -7,6 +7,7 @@ import (
 	"hash/crc32"
 	"io"
 	"os"
+	"slices"
 	"sort"
 )
 
@@ -37,7 +38,8 @@ func cstr(b []byte, o uint64) string {
 type archive struct {
 	f     io.ReaderAt
 	close func()
-	files map[string][2]uint64 // size and position by name
+	files map[string][2]uint64              // size and position by name
+	load  func(name string) ([]byte, error) // for files that only look like they are in one. See horizon.go
 }
 
 const maxFile = 256 << 20
@@ -89,6 +91,9 @@ func (a *archive) readHeader() error {
 
 func (a *archive) read(name string) ([]byte, error) {
 	at, ok := a.files[name]
+	if ok && a.load != nil {
+		return a.load(name)
+	}
 	if !ok || at[0] > maxFile {
 		return nil, errFormat
 	}
@@ -110,33 +115,35 @@ func (a *archive) script(name string) (*script, error) {
 // packArchive lays files out the way the game's own archives do.
 func packArchive(files map[string][]byte) []byte {
 	names := make([]string, 0, len(files))
-	size := 16
-	for n := range files {
+	start, total := 16, 0 // where the first file starts, and the size of all of them
+	for n, b := range files {
 		names = append(names, n)
-		size += 32 + len(n) + 1
+		start += 32 + len(n) + 1
+		total += len(b)
 	}
-	head := make([]byte, 16, size)
-	copy(head, "FPAC")
-	le.PutUint32(head[4:], uint32(len(names)))
-	le.PutUint32(head[8:], uint32(size))
-	le.PutUint32(head[12:], 1)
-
 	sort.Strings(names)
-	var text, data []byte
-	entry := map[string][]byte{}
+	// All in one piece from the start: with everyone it is several hundred MB, which shouldn't be there three times.
+	out := make([]byte, start, start+total)
+	copy(out, "FPAC")
+	le.PutUint32(out[4:], uint32(len(names)))
+	le.PutUint32(out[8:], uint32(start))
+	le.PutUint32(out[12:], 1)
+
+	byHash := slices.Clone(names)
+	sort.Slice(byHash, func(i, j int) bool { return nameHash(byHash[i]) < nameHash(byHash[j]) })
+	place := map[string]int{}
+	for i, n := range byHash {
+		place[n] = 16 + 32*i
+	}
+	text := 16 + 32*len(names)
 	for _, n := range names {
-		e := make([]byte, 32)
+		e := out[place[n]:]
 		le.PutUint64(e, uint64(nameHash(n)))
-		le.PutUint64(e[8:], uint64(16+32*len(names)+len(text)))
+		le.PutUint64(e[8:], uint64(text))
 		le.PutUint64(e[16:], uint64(len(files[n])))
-		le.PutUint64(e[24:], uint64(size+len(data)))
-		entry[n] = e
-		text = append(append(text, n...), 0)
-		data = append(data, files[n]...)
+		le.PutUint64(e[24:], uint64(len(out)))
+		text += copy(out[text:], n) + 1
+		out = append(out, files[n]...)
 	}
-	sort.Slice(names, func(i, j int) bool { return nameHash(names[i]) < nameHash(names[j]) })
-	for _, n := range names {
-		head = append(head, entry[n]...)
-	}
-	return append(append(head, text...), data...)
+	return out
 }

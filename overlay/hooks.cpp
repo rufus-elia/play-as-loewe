@@ -131,7 +131,7 @@ static uintptr_t pointerTo(const char *dll, const char *name) {
 }
 
 static void start() {
-	const uintptr_t slot = game::base + 0x9D3A58;
+	const uintptr_t slot = game::showSlot();
 	struct { const char *name; void *to; void **was; uintptr_t at; } all[] = {
 		{"PeekMessageA", (void *)peek, (void **)&real::peek, 0},
 		{"GetAsyncKeyState", (void *)key, (void **)&real::key, 0},
@@ -140,7 +140,7 @@ static void start() {
 		{"ClipCursor", (void *)clip, (void **)&real::clip, 0},
 		{"GetRawInputData", (void *)raw, (void **)&real::raw, 0},
 	};
-	if (*(uintptr_t *)slot != game::base + 0x51B720) { logLine("another mod shows the frames, so the menu stays off"); return; }
+	if (*(uintptr_t *)slot != game::show()) { logLine("another mod shows the frames, so the menu stays off"); return; }
 	for (auto &a : all) if (!(a.at = pointerTo("USER32.dll", a.name)) || !*(void **)a.at) { logLine("%s is missing, so the menu stays off", a.name); return; }
 	for (auto &a : all) *a.was = *(void **)a.at;
 	real::present = (int64_t (*)(uintptr_t, bool))*(uintptr_t *)slot;
@@ -157,7 +157,7 @@ BOOL WINAPI DllMain(HINSTANCE me, DWORD why, void *) {
 	DisableThreadLibraryCalls(self);
 	if (!game::identify()) return TRUE; // another version, or another program: only pass on the controllers
 	game::load();
-	logLine("the menu is ready, for %d people", (int)game::people.size());
+	logLine("the menu is ready, for %d people, in %s", (int)game::people.size(), game::version());
 	start();
 	return TRUE;
 }

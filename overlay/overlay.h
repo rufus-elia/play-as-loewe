@@ -40,13 +40,22 @@ struct Person { std::string key, name; int id = 0; std::vector<Group> groups; };
 
 namespace game {
 extern uintptr_t base;
-bool identify();                       // is this the version the overlay was made for
+bool identify();                       // is this a version the overlay was made for
+const char *version();                 // and which one
+uintptr_t show(), showSlot();          // the function that shows a frame, and where the game keeps the pointer to it
 bool load();                           // reads what the app left for the overlay
 extern std::vector<Person> people;
 extern std::string problem;            // why there is nothing to change
+struct Rank { int power; const char *name; };
+extern std::vector<Rank> ranks;        // the letters for power, from low to high, without the ones with a plus
 
-struct Party { bool known = false; unsigned here = 0; int places = 0; };
-Party party();                         // who is with the player, in bits by the order of people
+struct Party {
+	bool known = false;
+	unsigned here = 0;                 // people of this mod who fight, and from bit 8 the story members 1 to 7
+	unsigned choose = 0, away = 0;     // story members the player can choose, and those the story keeps out
+	int places = 0, base = 0;          // base: who always fights, Estelle or else Joshua
+};
+Party party();                         // who is with the player, in bits by the order in scripts/party.ing
 bool free();                           // the player can walk around, and nothing else is going on
 void askParty(unsigned who);           // both happen before the next frame, if the player is still free
 bool asking();

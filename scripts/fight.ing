@@ -1,0 +1,36 @@
+// Tells people of this mod when something happens in a fight that the 1st Chapter doesn't tell anyone.
+//
+// The app links this into the player's own copy of battle/btlsys, the script that runs a fight. The game's
+// own functions get other names there, and these take their place. So far only Shizuna needs it, see
+// Spirit Unification in chr5117p.ing. It is left out unless she joins.
+
+prelude fn chr_has_ani_function = return system[1,150](num, str) calls {
+};
+prelude fn chr_call_ani = system[1,208](num, str) calls {
+};
+
+fn Tell(arg0: num, arg1: str) {
+	if chr_has_ani_function(arg0, arg1) {
+		chr_call_ani(arg0, arg1);
+	}
+	return;
+}
+
+fn BattleTurnEnd() {
+	btlsys.BattleTurnEndOfGame();
+	Tell(65534, "OnMyTurnEnd");
+	return;
+}
+
+fn BattleDead(arg0: num) {
+	btlsys.BattleDeadOfGame(arg0);
+	Tell(arg0, "OnMyFall");
+	return;
+}
+
+// The fight is won, and nobody got EXP yet.
+fn BattlePreEnd() {
+	Tell(164, "OnFightWon");
+	btlsys.BattlePreEndOfGame();
+	return;
+}

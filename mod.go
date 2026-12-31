@@ -22,7 +22,7 @@ import (
 const (
 	modFile  = "asset_common_font_en.pac"
 	modMark  = "play_as_loewe.json"
-	modModel = 13 // counts up when a new version of the app has to update what it added
+	modModel = 26 // counts up when a new version of the app has to update what it added
 )
 
 var languages = []string{"", "_en", "_de", "_es", "_fr"}
@@ -60,8 +60,8 @@ func own(name string) *script {
 // buildMod makes the archive from the player's own game files, in every language they have. It has
 // everyone in it, so that a save with someone in it always works. Those who aren't wanted step out
 // of the party instead of joining it. later says if Loewe should be the one from the 2nd Chapter, and
-// sequel is the folder of that game. Without it, nobody can come from there.
-func buildMod(dir string, wanted []string, changed edits, sequel string, later bool) ([]byte, error) {
+// from has the folders of the player's other games. Without them, nobody can come from there.
+func buildMod(dir string, wanted []string, changed edits, from games, later bool) ([]byte, error) {
 	files := map[string][]byte{}
 	who, parts := slices.Clone(people), []*sequelPart(nil)
 	for i, p := range who {
@@ -69,8 +69,26 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 			who[i], parts = p.fromSequel(), append(parts, p.sequel)
 		}
 	}
-	if len(parts) > 0 && sequel == "" {
-		return nil, errNoSequel
+	sources := map[bool]*source{} // by sequelPart.newer
+	for _, p := range parts {
+		if !from.has(p) {
+			if p.newer {
+				return nil, errNoHorizon
+			}
+			return nil, errNoSequel
+		}
+		if sources[p.newer] == nil {
+			dir := from.sequel
+			if p.newer {
+				dir = from.horizon
+			}
+			s, err := openSource(dir, p.newer)
+			if err != nil {
+				return nil, err
+			}
+			defer s.close()
+			sources[p.newer] = s
+		}
 	}
 	for _, l := range languages {
 		tables, err := openArchive(filepath.Join(dir, "table"+l+".pac"))
@@ -87,27 +105,22 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 			return nil, err
 		}
 		defer scripts.close()
-		var laterScripts *archive
-		if len(parts) > 0 {
-			laterTables, err := openArchive(filepath.Join(sequel, "table"+l+".pac"))
+		for _, part := range parts {
+			game := sources[part.newer]
+			laterTables, err := game.archive("table" + l)
 			if err != nil {
-				return nil, inSequel(err)
+				return nil, err
 			}
-			defer laterTables.close()
-			if laterScripts, err = openArchive(filepath.Join(sequel, "script"+l+".pac")); err != nil {
-				return nil, inSequel(err)
-			}
-			defer laterScripts.close()
-			for _, part := range parts {
-				if err := part.addVoices(files, "table"+l+"/", tables, laterTables, sequel); err != nil {
-					return nil, err
-				}
+			if err := part.addVoices(files, "table"+l+"/", tables, laterTables, game); err != nil {
+				return nil, err
 			}
 		}
 		for _, p := range who {
-			from := laterScripts
-			if p.more == "" {
-				from = nil
+			var from *archive
+			if p.more != "" {
+				if from, err = sources[p.sequel.newer].archive("script" + l); err != nil {
+					return nil, err
+				}
 			}
 			crafts, err := changed.with(p)
 			if err != nil {
@@ -122,12 +135,23 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 				return nil, err
 			}
 			if from != nil {
-				later, err := p.sequel.craftNames(from, "script"+l+"/")
+				names2 := p.sequel.craftNames
+				list, dir := from, "script"+l+"/"
+				listed := p.sequel.newer && p.sequel.fight == ""
+				if listed { // it has them in its table of crafts
+					names2, dir = craftTable, "table"+l+"/"
+					if list, err = sources[true].archive("table" + l); err != nil {
+						return nil, err
+					}
+				}
+				later, err := names2(list, dir)
 				if err != nil {
 					return nil, err
 				}
 				for _, c := range crafts {
-					if k := c.name(); c.later != "" {
+					if k := c.name(); c.later != "" && listed {
+						names[k] = later[c.boss]
+					} else if c.later != "" {
 						names[k] = later[k]
 					}
 				}
@@ -135,7 +159,7 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 			if err := p.buildTables(files, tables, "table"+l+"/", crafts, bonus, names, p.texts[l]); err != nil {
 				return nil, err
 			}
-			if err := p.buildScripts(files, scripts, from, "script"+l+"/", names); err != nil {
+			if err := p.buildScripts(files, scripts, from, "script"+l+"/", names, crafts); err != nil {
 				return nil, err
 			}
 		}
@@ -158,8 +182,12 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 	if len(files) == 0 {
 		return nil, errors.New("the game's tables and scripts are missing")
 	}
-	if len(parts) > 0 {
-		if err := addSequel(files, dir, sequel, parts); err != nil {
+	for _, newer := range []bool{false, true} { // always in this order, like above
+		game := sources[newer]
+		if game == nil {
+			continue
+		}
+		if err := addSequel(files, dir, game, slices.DeleteFunc(slices.Clone(parts), func(p *sequelPart) bool { return p.newer != newer })); err != nil {
 			return nil, err
 		}
 	}
@@ -177,14 +205,43 @@ func buildMod(dir string, wanted []string, changed edits, sequel string, later b
 			"avf" + p.icon: 2, // when he talks
 			"sn_" + p.icon: 3, // the status page
 		} {
-			if file := "asset/dx11/image/" + n + ".dds"; files[file] == nil { // the 2nd Chapter has some
+			file, like := "asset/dx11/image/"+n+".dds", p.pictures[k]
+			if like == "" { // the 2nd Chapter has it
+				like = loewe.pictures[k]
+			}
+			if b := playersOwn(n, picture(like)); b != nil {
+				files[file] = b
+			} else if files[file] == nil {
 				files[file] = picture(p.pictures[k])
+			}
+		}
+		if turn := "at_" + p.icon; files["asset/dx11/image/"+turn+".dds"] != nil {
+			if b := playersOwn(turn, files["asset/dx11/image/"+turn+".dds"]); b != nil {
+				files["asset/dx11/image/"+turn+".dds"] = b
 			}
 		}
 	}
 	note, _ := json.Marshal(mark{App: appName, Model: modModel, People: wanted, Sequel: later})
 	files[modMark] = note
 	return packArchive(files), nil
+}
+
+// portraits is a folder next to the app where the player can put pictures of their own, under the names
+// the game has for them, for example st_c0118_c11.dds.
+var portraits string
+
+// playersOwn returns the picture that the player wants there. It has to have the size and format of the
+// one it replaces, because the game doesn't check that.
+func playersOwn(name string, like []byte) []byte {
+	const head = 148 // everything before the pixels
+	if portraits == "" {
+		return nil
+	}
+	b, err := os.ReadFile(filepath.Join(portraits, name+".dds"))
+	if err != nil || len(b) != len(like) || !bytes.Equal(b[:head], like[:head]) {
+		return nil
+	}
+	return b
 }
 
 func picture(name string) []byte {
@@ -212,6 +269,11 @@ func (p *person) buildTables(files map[string][]byte, from *archive, dir string,
 			return err
 		}
 	}
+	if len(p.calls) > 0 {
+		if err := addShouts(files, dir, from, p.ownVoice, p.ownVoice, p.calls, 0); err != nil {
+			return err
+		}
+	}
 	for _, e := range []struct {
 		file string
 		edit func(t *table) error
@@ -223,6 +285,8 @@ func (p *person) buildTables(files map[string][]byte, from *archive, dir string,
 		{"t_item.tbl", func(t *table) error { return p.addSword(t, w) }},
 		{"t_orbment.tbl", p.addQuartzSlots},
 		{"t_costume.tbl", p.addOrbmentCover},
+		{"t_support_ability.tbl", p.addSupport},
+		{"t_condition_info.tbl", func(t *table) error { return p.addOverdrive(t, w.overdrive) }},
 	} {
 		b, ok := files[dir+e.file]
 		if !ok {
@@ -351,7 +415,7 @@ func (p *person) addStats(t *table, name string, bonus []int) error {
 	part := t.text(p.part)
 	le.PutUint64(r, part)
 	le.PutUint64(r[ai:], part)
-	le.PutUint64(r[flags:], t.text("EM")) // D would allow the special state of the heroes, which he has no moves for
+	le.PutUint64(r[flags:], t.text("EMD")) // D is for Overdrive
 	le.PutUint64(r[shown:], t.text(name))
 	le.PutUint32(r[expFactor:], math.Float32bits(1))
 	le.PutUint32(r[ep:], p.ep)
@@ -429,7 +493,7 @@ func (p *person) addOrbmentCover(t *table) error {
 
 // buildScripts makes his script and the one for when he fights by himself. later has the scripts of
 // the 2nd Chapter if some of his moves come from there.
-func (p *person) buildScripts(files map[string][]byte, from, later *archive, dir string, names map[string]string) error {
+func (p *person) buildScripts(files map[string][]byte, from, later *archive, dir string, names map[string]string, crafts []craft) error {
 	var b []byte
 	moves := own(p.moves)
 	if p.guest && later != nil {
@@ -437,6 +501,14 @@ func (p *person) buildScripts(files map[string][]byte, from, later *archive, dir
 		// the end, now that there is something for it to call.
 		moves = own(p.more)
 		var err error
+		if p.instead != nil {
+			if moves, err = p.spirit(moves, crafts); err != nil {
+				return err
+			}
+			if err = tellHer(files, from, dir); err != nil {
+				return err
+			}
+		}
 		if b, err = p.sequel.graftMoves(moves.b, later, dir); err != nil {
 			return err
 		}
@@ -480,7 +552,7 @@ func (p *person) buildScripts(files map[string][]byte, from, later *archive, dir
 	if modules["this"], err = openScript(b); err != nil {
 		return err
 	}
-	for _, m := range []string{"common", "btlcom", "sound_ani"} {
+	for _, m := range []string{"common", "btlcom", "btlsupport", "sound_ani"} {
 		if modules[m], err = from.script(dir + "ani/" + m + ".dat"); err != nil {
 			return err
 		}
@@ -504,8 +576,62 @@ func (p *person) buildScripts(files map[string][]byte, from, later *archive, dir
 	return err
 }
 
-// namesOf returns what everyone is called in a finished list of characters.
-func namesOf(b []byte) (map[*person]string, error) {
+// spirit puts into her script how many turns Spirit Unification lasts: as many as its first bonus.
+func (p *person) spirit(moves *script, crafts []craft) (*script, error) {
+	turns := 0
+	for _, c := range crafts {
+		if c.id == unification {
+			turns = int(c.effects[0][2])
+		}
+	}
+	if turns == 0 {
+		turns = 4 // the game does the same with bonuses
+	}
+	b, n, err := moves.renumber(func(_ op, v int) int {
+		if v == 90000+int(p.id) {
+			return turns
+		}
+		return v
+	})
+	if err != nil {
+		return nil, err
+	}
+	if n != 1 {
+		return nil, errFormat
+	}
+	return openScript(b)
+}
+
+// tellHer lets her know in a fight when her turn ends, when she falls and when it is won. See fight.ing.
+func tellHer(files map[string][]byte, from *archive, dir string) error {
+	s, err := from.script(dir + "battle/btlsys.dat")
+	if err != nil {
+		return err
+	}
+	for _, f := range []struct {
+		name string
+		args uint8
+	}{{"BattleTurnEnd", 0}, {"BattleDead", 1}, {"BattlePreEnd", 0}} { // always in this order, or the archive would look out of date
+		if i := s.find(f.name); i < 0 || s.funcs[i].args != f.args {
+			return errUnknownGame
+		}
+		if err := s.rename(f.name, f.name+"OfGame"); err != nil {
+			return err
+		}
+	}
+	mine := own("fight")
+	if files[dir+"battle/btlsys.dat"], err = link(s, mine); err != nil {
+		return err
+	}
+	if s, err = openScript(files[dir+"battle/btlsys.dat"]); err != nil {
+		return err
+	}
+	return checkCalls(mine, map[string]*script{"btlsys": s, "this": s})
+}
+
+// namesOf returns what everyone is called in a finished list of characters: people by their ID, and the
+// game's own members, who have 0 to 7.
+func namesOf(b []byte) (map[uint64]string, error) {
 	t, err := openTable(b)
 	if err != nil {
 		return nil, err
@@ -514,12 +640,11 @@ func namesOf(b []byte) (map[*person]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	names := map[*person]string{}
+	names := map[uint64]string{}
 	for _, r := range rows {
-		for _, p := range people {
-			if le.Uint64(r) == p.id {
-				names[p] = t.at(r, 8)
-			}
+		id := le.Uint64(r)
+		if id < 8 || slices.ContainsFunc(people, func(p *person) bool { return p.id == id }) {
+			names[id] = t.at(r, 8)
 		}
 	}
 	return names, nil
@@ -529,7 +654,7 @@ func namesOf(b []byte) (map[*person]string, error) {
 const sceneOfLoewe = "scena/mp2071_03.dat"
 
 // buildStory makes the two scripts that decide who is around.
-func buildStory(files map[string][]byte, from *archive, dir string, wanted []string, sequel bool, w listTexts, names map[*person]string) error {
+func buildStory(files map[string][]byte, from *archive, dir string, wanted []string, sequel bool, w listTexts, names map[uint64]string) error {
 	system, err := from.script(dir + "scena/system.dat")
 	if err != nil {
 		return err
@@ -545,11 +670,14 @@ func buildStory(files map[string][]byte, from *archive, dir string, wanted []str
 	if hook, err = w.say(hook, names); err != nil {
 		return err
 	}
-	for _, f := range [][2]string{{menuClosed, menuClosedOfGame}, {leaderChanged, leaderChangedOfGame}} {
-		if i := system.find(f[0]); i < 0 || system.funcs[i].args != 1 {
+	for _, f := range []struct {
+		name, new string
+		args      int
+	}{{menuClosed, menuClosedOfGame, 1}, {leaderChanged, leaderChangedOfGame, 1}, {sceneBegins, sceneBeginsOfGame, 2}, {sceneEnds, sceneEndsOfGame, 1}} {
+		if i := system.find(f.name); i < 0 || int(system.funcs[i].args) != f.args {
 			return errUnknownGame
 		}
-		if err := system.rename(f[0], f[1]); err != nil {
+		if err := system.rename(f.name, f.new); err != nil {
 			return err
 		}
 	}

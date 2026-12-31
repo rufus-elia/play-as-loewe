@@ -1,0 +1,31 @@
+prelude fn btl_ai_algo = system[13,34](num, str, num, num, num, num, num, num, num, num) calls {
+};
+prelude fn btl_ai_skill = system[13,33](num, str, num, num, str, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, num, str, str, str) calls {
+};
+
+// The copy he makes with Shadow Cast. It has his stats, and weaker versions of two crafts, as in the fight
+// against him.
+//
+// id, flags, category (2 craft), element, flags, target, range, size, angle,
+// 5 x (effect, value, value, value), stun, cast, delay, cost, action, name, description
+
+fn SkillTable() {
+	btl_ai_skill(1003, "BEC", 2, 0, "C", 293, 8, 1.0, 0,
+		15, 115, 0, 0, 38, 25, 0, 0, 32, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		100, 0, 115, 0, "AniBtlCraft03", "Wild Card", "");
+	btl_ai_skill(1005, "BEC", 2, 0, "C", 293, 8, 3.0, 0,
+		36, 40, 2, 0, 37, 40, 2, 0, 86, 100, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 110, 0, "AniBtlCraft05", "Magic-A-Pom", "");
+	return;
+}
+
+fn Routine00() {
+	btl_ai_algo(1003, "", 45, 255, 0, 0, 0, 14, 0, 0);
+	btl_ai_algo(1005, "", 25, 255, 0, 0, 0, 14, 0, 0);
+	btl_ai_algo(62, "", 100, 255, 0, 0, 0, 1, 0, 0);
+	return;
+}
+
+fn CheckAlgoUse(arg0: num, arg1: num, arg2: num) {
+	return 0;
+}
