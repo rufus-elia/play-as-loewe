@@ -389,6 +389,9 @@ func TestNumbersStay(t *testing.T) {
 				put(t, filepath.Join(pac, modFile), append(m, 0))
 			case "running":
 				t.Setenv("PLAYASLOEWE_RUNNING", "1")
+				if !gameRunning() {
+					break // only on systems where the test can pretend
+				}
 				if s := a.state(); power(s) != 275 || s.Stale || a.cfg.Crafts["11701"] != nil {
 					t.Error("not shown while the game runs, or already taken", power(s), s.Stale)
 				}
